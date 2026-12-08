@@ -6,6 +6,108 @@ Invictus means unconquered, undefeated, and unbroken. It represents our team's d
 # Project RedStack-Bazaar
 RedStack Bazaar is a collaborative software development project developed by Team Invictus as part of the CodeLine RedStack training program.
 
+## Project structure and Java naming
+
+RedStack Bazaar is a multi-vendor store API. Vendors list products, customers place orders, staff receive stock by scanning deliveries, and admins manage accounts and reports.
+
+The base package is `com.RedStack.Bazaar`. The layout below lists the current project files and the target files for the remaining features. A package entry such as `models` means `com.RedStack.Bazaar.models`. Each Java type listed under a package has a file of the same name with the `.java` extension.
+
+```text
+RedStack-Bazaar-Invictus/
+├── README.md
+├── pom.xml
+├── docker-compose.yaml
+├── mvnw
+├── mvnw.cmd
+├── .gitattributes
+├── .gitignore
+├── .mvn/wrapper/maven-wrapper.properties
+└── src/
+    ├── main/
+    │   ├── java/com/RedStack/Bazaar/
+    │   │   ├── BazaarApplication.java
+    │   │   ├── config/
+    │   │   ├── controllers/
+    │   │   ├── dto/
+    │   │   ├── enums/
+    │   │   ├── exceptions/
+    │   │   ├── models/
+    │   │   ├── repositories/
+    │   │   ├── scanner/       (planned)
+    │   │   ├── services/
+    │   │   └── validation/    (planned)
+    │   └── resources/application.properties
+    └── test/java/com/RedStack/Bazaar/   (mirror the package under test)
+```
+
+### Package and file index
+
+The existing entry point `BazaarApplication.java` also declares the OpenAPI metadata. `config/SecurityConfig.java` defines HTTP Basic and the security filter chain. Database and Swagger settings live in `src/main/resources/application.properties`.
+
+| Package | Existing files on main | Target files for remaining work |
+|---|---|---|
+| `models` | `AppUser.java`, `VendorProfile.java` | `Product.java`, `CustomerOrder.java`, `OrderItem.java`, `Invoice.java`, `ScanRecord.java` |
+| `enums` | `Roles.java`, `AuthProvider.java`, `VendorStatus.java` | `Category.java`, `OrderStatus.java` |
+| `repositories` | `AppUserRepository.java`, `VendorProfileRepository.java` | `ProductRepository.java`, `CustomerOrderRepository.java`, `OrderItemRepository.java`, `InvoiceRepository.java`, `ScanRecordRepository.java` |
+| `services` | `DbUserDetailsService.java`, `VendorProfileService.java` | `AppUserService.java`, `ProductService.java`, `OrderService.java`, `OrderItemService.java`, `InvoiceService.java`, `ScanService.java`, `AdminReportService.java` |
+| `controllers` | `VendorProfileController.java` | `AppUserController.java`, `ProductController.java`, `OrderController.java`, `OrderItemController.java`, `InvoiceController.java`, `ScanController.java`, `AdminReportController.java` |
+| `dto` | `VendorProfileRequest.java`, `VendorStatusRequest.java`, `VendorProfileResponse.java` | See the request and response names below. |
+| `exceptions` | `GlobalExceptionHandler.java` (placeholder) | Proposed exception names: `ResourceNotFoundException.java`, `ForbiddenOperationException.java`, `InsufficientStockException.java`. |
+| `scanner` | — | `SequenceDecoder.java` (interface), `BarcodeSequenceDecoder.java` |
+| `validation` | — | `CategoryRule.java` (interface), `BaseCategoryRule.java` (abstract class), `ClothesRule.java`, `ElectronicsRule.java`, `FurnitureRule.java`, `ToysRule.java` |
+
+The directory scaffold also contains empty files named `controllers/UserController.java`, `dto/AppUserRequest.java`, `repositories/userRepository.java`, and `services/userService.java`. For account work, use the names in [issue #61](https://github.com/MutasimX/RedStack-Bazaar-Invictus/issues/61) and the existing `AppUserRepository`. For checkout, the entity is `CustomerOrder` and [issue #63](https://github.com/MutasimX/RedStack-Bazaar-Invictus/issues/63) names its API classes `OrderService` and `OrderController`.
+
+### Entity fields
+
+Use the following Java names and types in `com.RedStack.Bazaar.models`. The first two entities are implemented. The remaining five rows describe the model tickets. The relationship column gives the Java field on the entity in that row.
+
+| Entity | Stored fields | JPA relationship fields |
+|---|---|---|
+| `AppUser` | `UUID id`, `String fullName`, `String email`, `String passwordHash`, `Roles role`, `AuthProvider provider`, `boolean enabled`, `LocalDateTime createdAt` | Vendor and order tables refer to this entity. |
+| `VendorProfile` | `UUID id`, `String shopName`, `VendorStatus status` | `AppUser owner` — required, unique `@OneToOne` |
+| `Product` | `UUID id`, `String name`, `String description`, `BigDecimal price`, `int stock`, `Category category`, `String size`, `Integer warrantyMonths`, `String material`, `Integer minAge`, `Long version` | `VendorProfile vendor` — `@ManyToOne` |
+| `CustomerOrder` | `UUID id`, `OrderStatus status`, `LocalDateTime placedAt` | `AppUser customer` — `@ManyToOne`. `List<OrderItem> items` — `@OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)` |
+| `OrderItem` | `UUID id`, `int quantity`, `BigDecimal unitPrice` | `CustomerOrder order` and `Product product` — both `@ManyToOne` |
+| `Invoice` | `UUID id`, `String invoiceNumber`, `BigDecimal subtotal`, `BigDecimal fees`, `BigDecimal vat`, `BigDecimal total`, `String filePath`, `LocalDateTime issuedAt` | `CustomerOrder order` — required, unique `@OneToOne` |
+| `ScanRecord` | `UUID id`, `LocalDateTime timestamp`, `String sourceIp`, `String input`, `String output` | `Product product` and `AppUser scannedBy` — both `@ManyToOne` |
+
+Generate UUID primary keys and persist enums with `@Enumerated(EnumType.STRING)`. Use `@Version` on `Product.version`. Capture `OrderItem.unitPrice` at checkout so a later catalog price change preserves the original invoice. The order item owns the order foreign key, so both sides of the mapping must use the field name `order`.
+
+### Enums
+
+| File and Java type | Values | Entity field |
+|---|---|---|
+| `Roles.java` · `Roles` | `ADMIN`, `STAFF`, `VENDOR`, `CUSTOMER` | `AppUser.role` |
+| `AuthProvider.java` · `AuthProvider` | `LOCAL`, `GOOGLE` | `AppUser.provider` |
+| `VendorStatus.java` · `VendorStatus` | `PENDING`, `APPROVED`, `BLOCKED` | `VendorProfile.status` |
+| `Category.java` · `Category` | `CLOTHES`, `ELECTRONICS`, `FURNITURE`, `TOYS` | `Product.category` |
+| `OrderStatus.java` · `OrderStatus` | `PLACED`, `PAID`, `SHIPPED`, `DELIVERED`, `CANCELLED` | `CustomerOrder.status` |
+
+### Request and response DTOs
+
+Keep DTOs together in `com.RedStack.Bazaar.dto`, following the vendor profile implementation. These names follow the assigned API tickets. Each name below corresponds to one `.java` file.
+
+| API area | Request DTOs | Response DTOs |
+|---|---|---|
+| Account | `RegistrationRequest`, `RoleUpdateRequest` | `AppUserResponse` |
+| Vendor | `VendorProfileRequest`, `VendorStatusRequest` | `VendorProfileResponse` |
+| Catalog | `ProductRequest` | `ProductResponse` |
+| Checkout | `OrderRequest`, `OrderItemRequest`, `OrderStatusRequest` | `OrderResponse`, `OrderItemResponse` |
+| Invoice | Download uses the invoice ID from the route. | `InvoiceResponse` for metadata, a text file for the download |
+| Inventory | `ScanRequest` | `ScanResponse` for stock intake, a JSON integer array for the public decoder |
+| Errors | — | `ErrorResponse` |
+
+Use object references in entities and IDs in API payloads. For example, `OrderItemRequest` carries `productId` and `quantity`. The service loads `Product product` and captures its price. `ScanRequest` carries `productId` and `sequence`. The intake response uses `scanId`, `boxes`, `unitsAdded`, `stockNow`, and `scannedBy`.
+
+### Working across packages
+
+1. Put a Java class in the package matching its folder. For example, `models/Product.java` begins with `package com.RedStack.Bazaar.models;`.
+2. Controllers accept validated request DTOs and delegate to services. Services apply ownership and business rules and use repositories for storage. Return response DTOs from JSON endpoints. Keep password hashes inside the application.
+3. Use `UUID` for IDs, `BigDecimal` for money, PascalCase for types, and camelCase for fields and methods. Use `lineTotal()` for quantity multiplied by the captured unit price.
+4. Mirror production packages under `src/test/java/com/RedStack/Bazaar/`. Examples include `services/ProductServiceTest.java` and `scanner/BarcodeSequenceDecoderTest.java`.
+5. Share a team update when you start work, change a shared type or field, or open a PR for review.
+
 # Contribution Guidelines — Team Invictus
 
 All commands below are for **Windows PowerShell / IntelliJ IDEA Terminal**.
