@@ -46,21 +46,21 @@ The existing entry point `BazaarApplication.java` also declares the OpenAPI meta
 
 | Package | Existing files on main | Target files for remaining work |
 |---|---|---|
-| `models` | `AppUser.java`, `VendorProfile.java` | `Product.java`, `CustomerOrder.java`, `OrderItem.java`, `Invoice.java`, `ScanRecord.java` |
-| `enums` | `Roles.java`, `AuthProvider.java`, `VendorStatus.java` | `Category.java`, `OrderStatus.java` |
-| `repositories` | `AppUserRepository.java`, `VendorProfileRepository.java` | `ProductRepository.java`, `CustomerOrderRepository.java`, `OrderItemRepository.java`, `InvoiceRepository.java`, `ScanRecordRepository.java` |
-| `services` | `DbUserDetailsService.java`, `VendorProfileService.java` | `AppUserService.java`, `ProductService.java`, `OrderService.java`, `OrderItemService.java`, `InvoiceService.java`, `ScanService.java`, `AdminReportService.java` |
-| `controllers` | `VendorProfileController.java` | `AppUserController.java`, `ProductController.java`, `OrderController.java`, `OrderItemController.java`, `InvoiceController.java`, `ScanController.java`, `AdminReportController.java` |
-| `dto` | `VendorProfileRequest.java`, `VendorStatusRequest.java`, `VendorProfileResponse.java` | See the request and response names below. |
-| `exceptions` | `GlobalExceptionHandler.java` (placeholder) | Proposed exception names: `ResourceNotFoundException.java`, `ForbiddenOperationException.java`, `InsufficientStockException.java`. |
-| `scanner` | — | `SequenceDecoder.java` (interface), `BarcodeSequenceDecoder.java` |
-| `validation` | — | `CategoryRule.java` (interface), `BaseCategoryRule.java` (abstract class), `ClothesRule.java`, `ElectronicsRule.java`, `FurnitureRule.java`, `ToysRule.java` |
+| `models` | `AppUser.java`, `Product.java`, `VendorProfile.java` | `CustomerOrder.java`, `Invoice.java`, `OrderItem.java`, `ScanRecord.java` |
+| `enums` | `AuthProvider.java`, `Category.java`, `Roles.java`, `VendorStatus.java` | `OrderStatus.java` |
+| `repositories` | `AppUserRepository.java`, `VendorProfileRepository.java`, `userRepository.java` (empty) | `CustomerOrderRepository.java`, `InvoiceRepository.java`, `OrderItemRepository.java`, `ProductRepository.java`, `ScanRecordRepository.java` |
+| `services` | `AppUserService.java`, `DbUserDetailsService.java`, `ScanService.java`, `VendorProfileService.java`, `userService.java` (empty) | `AdminReportService.java`, `InvoiceService.java`, `OrderItemService.java`, `OrderService.java`, `ProductService.java` |
+| `controllers` | `AppUserController.java`, `ScanController.java`, `UserController.java` (empty), `VendorProfileController.java` | `AdminReportController.java`, `InvoiceController.java`, `OrderController.java`, `OrderItemController.java`, `ProductController.java` |
+| `dto` | `AppUserRequest.java` (empty), `AppUserResponse.java`, `RegistrationRequest.java`, `RoleUpdateRequest.java`, `ScanRequest.java`, `ScanResponse.java`, `VendorProfileRequest.java`, `VendorProfileResponse.java`, `VendorStatusRequest.java` | `ErrorResponse.java`, `InvoiceResponse.java`, `OrderItemRequest.java`, `OrderItemResponse.java`, `OrderRequest.java`, `OrderResponse.java`, `OrderStatusRequest.java`, `ProductRequest.java`, `ProductResponse.java` |
+| `exceptions` | `GlobalExceptionHandler.java` (empty) | `ForbiddenOperationException.java`, `InsufficientStockException.java`, `ResourceNotFoundException.java` |
+| `scanner` | — | `BarcodeSequenceDecoder.java`, `SequenceDecoder.java` |
+| `validation` | — | `BaseCategoryRule.java`, `CategoryRule.java`, `ClothesRule.java`, `ElectronicsRule.java`, `FurnitureRule.java`, `ToysRule.java` |
 
 The directory scaffold also contains empty files named `controllers/UserController.java`, `dto/AppUserRequest.java`, `repositories/userRepository.java`, and `services/userService.java`. For account work, use the names in [issue #61](https://github.com/MutasimX/RedStack-Bazaar-Invictus/issues/61) and the existing `AppUserRepository`. For checkout, the entity is `CustomerOrder` and [issue #63](https://github.com/MutasimX/RedStack-Bazaar-Invictus/issues/63) names its API classes `OrderService` and `OrderController`.
 
 ### Entity fields
 
-Use the following Java names and types in `com.RedStack.Bazaar.models`. The first two entities are implemented. The remaining five rows describe the model tickets. The relationship column gives the Java field on the entity in that row.
+Use the following Java names and types in `com.RedStack.Bazaar.models`. `AppUser`, `VendorProfile` and `Product` have source files on main. The remaining four rows describe planned models. The relationship column gives the Java field on the entity in that row.
 
 | Entity | Stored fields | JPA relationship fields |
 |---|---|---|
