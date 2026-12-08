@@ -33,3 +33,5 @@ build/
 
 # Local environment values
 /.env
+**/.env
+/env
