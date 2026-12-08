@@ -4,6 +4,7 @@
 #   docker compose logs -f db   # wait for "DATABASE IS READY TO USE!"
 #   docker compose down         # stop (data kept in the named volume)
 #   docker compose down -v      # stop and wipe all data
+
 services:
   db:
     image: gvenzl/oracle-free:23-slim-faststart
