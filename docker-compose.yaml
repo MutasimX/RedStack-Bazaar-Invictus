@@ -4,7 +4,6 @@
 #   docker compose logs -f db   # wait for "DATABASE IS READY TO USE!"
 #   docker compose down         # stop (data kept in the named volume)
 #   docker compose down -v      # stop and wipe all data
-
 services:
   db:
     image: gvenzl/oracle-free:23-slim-faststart
@@ -12,9 +11,9 @@ services:
     ports:
       - "1521:1521"
     environment:
-      ORACLE_RANDOM_PASSWORD: "yes"
-      APP_USER: ${DB_USERNAME:?Set DB_USERNAME}
-      APP_USER_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-oracle}
+      APP_USER: ${APP_USER:-invictus}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:-invictus}
     volumes:
       - oracle-data:/opt/oracle/oradata
     healthcheck:
