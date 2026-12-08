@@ -85,6 +85,10 @@ public class AppUser {
         return role;
     }
 
+    public void setRole(Roles role) {
+        this.role = Objects.requireNonNull(role);
+    }
+
     public AuthProvider getProvider() {
         return provider;
     }
