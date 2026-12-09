@@ -34,6 +34,6 @@ build/
 # Local environment values
 /.env
 **/.env
-/env
+/.env
 # Local application logs
 /logs/
