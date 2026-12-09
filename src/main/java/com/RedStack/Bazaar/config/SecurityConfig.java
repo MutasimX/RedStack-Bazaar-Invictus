@@ -27,13 +27,18 @@ public class SecurityConfig {
 
     public static final String BASIC_CHALLENGE = "Basic realm=\"Realm\"";
 
+    private static final String AJAX_HEADER = "X-Requested-With";
+    private static final String AJAX_VALUE = "XMLHttpRequest";
+
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http, JsonMapper json,
             @Value("${springdoc.swagger-ui.path}") String swaggerPath,
             @Value("${springdoc.api-docs.path}") String apiDocsPath) throws Exception {
         AuthenticationEntryPoint unauthorized = (request, response, exception) -> {
-            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BASIC_CHALLENGE);
+            if (!AJAX_VALUE.equals(request.getHeader(AJAX_HEADER))) {
+                response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BASIC_CHALLENGE);
+            }
             writeError(json, response, HttpStatus.UNAUTHORIZED,
                     "Valid HTTP Basic credentials are required.", request.getRequestURI());
         };
@@ -45,6 +50,7 @@ public class SecurityConfig {
                         .requestMatchers(swaggerPath, "/swagger-ui/**",
                                 apiDocsPath, apiDocsPath + "/**", apiDocsPath + ".yaml", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/scanner/decode", "/api/products", "/api/products/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/shop", "/shop/", "/shop/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors

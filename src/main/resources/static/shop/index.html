@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+    <title>RedStack Bazaar · Shop</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+    <h1 class="brand">RedStack Bazaar</h1>
+
+    <nav class="tabs" aria-label="Sections">
+        <button type="button" class="tab active" data-view="shop">Shop</button>
+        <button type="button" class="tab" data-view="cart">Cart (<span id="cart-count">0</span>)</button>
+        <button type="button" class="tab" data-view="orders" id="orders-tab" hidden>My orders</button>
+    </nav>
+
+    <div class="account">
+        <form id="signin-form" class="signin">
+            <input id="signin-email" type="email" placeholder="Email" autocomplete="username" required>
+            <input id="signin-password" type="password" placeholder="Password" autocomplete="current-password" required>
+            <button type="submit">Sign in</button>
+        </form>
+        <div id="signed-in" class="signed-in" hidden>
+            <span id="user-label"></span>
+            <button type="button" id="signout-btn" class="secondary">Sign out</button>
+        </div>
+    </div>
+</header>
+
+<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+<main>
+    <section id="view-shop" class="view">
+        <form id="filters" class="filters">
+            <input id="f-q" type="search" placeholder="Search products" aria-label="Search">
+            <select id="f-category" aria-label="Category">
+                <option value="">All categories</option>
+                <option value="CLOTHES">Clothes</option>
+                <option value="ELECTRONICS">Electronics</option>
+                <option value="FURNITURE">Furniture</option>
+                <option value="TOYS">Toys</option>
+            </select>
+            <input id="f-min" type="number" min="0" step="0.001" placeholder="Min OMR" aria-label="Minimum price">
+            <input id="f-max" type="number" min="0" step="0.001" placeholder="Max OMR" aria-label="Maximum price">
+            <select id="f-sort" aria-label="Sort">
+                <option value="name,asc">Name A–Z</option>
+                <option value="price,asc">Price: low to high</option>
+                <option value="price,desc">Price: high to low</option>
+                <option value="stock,desc">Most in stock</option>
+            </select>
+            <button type="submit">Search</button>
+            <button type="button" id="f-reset" class="secondary">Reset</button>
+        </form>
+
+        <p id="result-info" class="muted"></p>
+        <div id="products" class="grid"></div>
+
+        <div class="pager">
+            <button type="button" id="prev-page" class="secondary">Previous</button>
+            <span id="page-info" class="muted"></span>
+            <button type="button" id="next-page" class="secondary">Next</button>
+        </div>
+    </section>
+
+    <section id="view-product" class="view" hidden></section>
+
+    <section id="view-cart" class="view" hidden></section>
+
+    <section id="view-orders" class="view" hidden>
+        <div id="invoice-panel" class="panel" hidden></div>
+        <div id="orders-list"></div>
+    </section>
+</main>
+</body>
+</html>
