@@ -21,6 +21,12 @@ public class ScanController {
     @Autowired
     private ScanService scanService;
 
+    @GetMapping("/decode")
+    public ResponseEntity<List<Integer>> decodeSequence(@RequestParam String input) {
+        return ResponseEntity.ok(scanService.decode(input));
+    }
+
+
     @PostMapping("/decode")
     public ResponseEntity<ScanResponse> decodeScan(
             @Valid @RequestBody ScanRequest request) {
