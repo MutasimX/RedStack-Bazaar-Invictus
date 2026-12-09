@@ -70,12 +70,6 @@ public class OrderItemService {
 
             long requested = entry.getValue();
 
-            // Duplicate lines can overflow Integer.MAX_VALUE.
-            if (requested > Integer.MAX_VALUE) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Combined product quantity is too large");
-            }
 
             Product product = products
                     .findByIdWithOptimisticLock(entry.getKey())
