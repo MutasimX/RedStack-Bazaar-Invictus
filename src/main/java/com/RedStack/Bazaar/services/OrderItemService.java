@@ -70,6 +70,7 @@ public class OrderItemService {
 
             long requested = entry.getValue();
 
+
             Product product = products
                     .findByIdWithOptimisticLock(entry.getKey())
                     .orElseThrow(() -> new ResponseStatusException(

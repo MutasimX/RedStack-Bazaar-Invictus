@@ -1,5 +1,6 @@
 
 package com.RedStack.Bazaar.services;
+import com.RedStack.Bazaar.scanner.SequenceDecoder;
 
 import com.RedStack.Bazaar.dto.ScanRequest;
 import com.RedStack.Bazaar.dto.ScanResponse;
@@ -13,14 +14,12 @@ import com.RedStack.Bazaar.models.ScanRecord;
 import com.RedStack.Bazaar.repositories.AppUserRepository;
 import com.RedStack.Bazaar.repositories.ProductRepository;
 import com.RedStack.Bazaar.repositories.ScanRecordRepository;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,71 +29,22 @@ public class ScanService {
     private final ProductRepository productRepository;
     private final AppUserRepository appUserRepository;
     private final ScanRecordRepository scanRecordRepository;
+    private final SequenceDecoder sequenceDecoder;
 
     public ScanService(
             ProductRepository productRepository,
             AppUserRepository appUserRepository,
-            ScanRecordRepository scanRecordRepository) {
+            ScanRecordRepository scanRecordRepository, SequenceDecoder sequenceDecoder) {
 
         this.productRepository = productRepository;
         this.appUserRepository = appUserRepository;
         this.scanRecordRepository = scanRecordRepository;
+        this.sequenceDecoder = sequenceDecoder;
     }
 
-    // Convert a character into its number
-    private int getValue(char letter) {
 
-        if (letter == '_') {
-            return 0;
-        }
-
-        return letter - 'a' + 1;
-    }
-
-    // Decode the barcode
     public List<Integer> decode(String input) {
-
-        List<Integer> boxes = new ArrayList<>();
-
-        int position = 0;
-
-        while (position < input.length()) {
-
-            int numberOfReadings = 0;
-
-            while (position < input.length()) {
-                char letter = input.charAt(position);
-                numberOfReadings += getValue(letter);
-                position++;
-
-                if (letter != 'z') {
-                    break;
-                }
-            }
-
-            int total = 0;
-
-            for (int i = 0; i < numberOfReadings; i++) {
-
-                int reading = 0;
-
-                while (position < input.length()) {
-                    char letter = input.charAt(position);
-                    reading += getValue(letter);
-                    position++;
-
-                    if (letter != 'z') {
-                        break;
-                    }
-                }
-
-                total += reading;
-            }
-
-            boxes.add(total);
-        }
-
-        return boxes;
+        return sequenceDecoder.decode(input);
     }
 
     // Calculate the total units from the decoded boxes
