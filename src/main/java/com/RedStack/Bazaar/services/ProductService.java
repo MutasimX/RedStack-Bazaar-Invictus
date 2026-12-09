@@ -3,38 +3,56 @@ package com.RedStack.Bazaar.services;
 import com.RedStack.Bazaar.dto.ProductRequest;
 import com.RedStack.Bazaar.dto.ProductResponse;
 import com.RedStack.Bazaar.enums.Category;
+import com.RedStack.Bazaar.enums.Roles;
+import com.RedStack.Bazaar.enums.VendorStatus;
+import com.RedStack.Bazaar.models.AppUser;
 import com.RedStack.Bazaar.models.Product;
 import com.RedStack.Bazaar.models.VendorProfile;
 import com.RedStack.Bazaar.repositories.ProductRepository;
+import com.RedStack.Bazaar.repositories.VendorProfileRepository;
 import com.RedStack.Bazaar.rules.CategoryRule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class ProductService {
 
     private static final Logger log = LoggerFactory.getLogger(ProductService.class);
+    private static final Set<String> SORTABLE = Set.of("name", "price", "stock", "category");
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final ProductRepository productRepository;
     private final Map<Category, CategoryRule> categoryRules;
+    private final VendorProfileService vendorProfileService;
+    private final VendorProfileRepository vendorProfileRepository;
 
     public ProductService(
             ProductRepository productRepository,
-            Map<Category, CategoryRule> categoryRules
+            Map<Category, CategoryRule> categoryRules,
+            VendorProfileService vendorProfileService,
+            VendorProfileRepository vendorProfileRepository
     ) {
         this.productRepository = productRepository;
         this.categoryRules = categoryRules;
+        this.vendorProfileService = vendorProfileService;
+        this.vendorProfileRepository = vendorProfileRepository;
     }
+
+    // ---------- public reads ----------
 
     @Transactional(readOnly = true)
     public Page<ProductResponse> searchProducts(
@@ -44,7 +62,20 @@ public class ProductService {
             BigDecimal maxPrice,
             Pageable pageable
     ) {
-        return productRepository.searchCatalog(category, q, minPrice, maxPrice, pageable)
+        if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minPrice must be <= maxPrice");
+        }
+        for (Sort.Order order : pageable.getSort()) {
+            if (!SORTABLE.contains(order.getProperty())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Cannot sort by '" + order.getProperty() + "'. Allowed: " + SORTABLE);
+            }
+        }
+        Pageable safe = PageRequest.of(pageable.getPageNumber(),
+                Math.min(pageable.getPageSize(), MAX_PAGE_SIZE), pageable.getSort());
+        String term = (q == null) ? null : q.trim();
+
+        return productRepository.searchCatalog(category, term, minPrice, maxPrice, safe)
                 .map(product -> ProductResponse.fromEntity(product, product.getPrice(), "OMR"));
     }
 
@@ -60,6 +91,25 @@ public class ProductService {
         BigDecimal finalPrice = convertedPrice != null ? convertedPrice : product.getPrice();
 
         return ProductResponse.fromEntity(product, finalPrice, appliedCurrency);
+    }
+
+    // ---------- writes (VENDOR own / ADMIN any) ----------
+
+    /**
+     * VENDOR: always creates under the caller's own approved shop; vendorId is ignored.
+     * ADMIN: vendorId (query parameter) selects an existing approved shop and is required.
+     */
+    @Transactional
+    public ProductResponse createProduct(ProductRequest request, AppUser actor, UUID vendorId) {
+        VendorProfile shop;
+        if (actor.getRole() == Roles.ADMIN) {
+            shop = resolveShopForAdmin(vendorId);
+        } else if (actor.getRole() == Roles.VENDOR) {
+            shop = vendorProfileService.requireApprovedVendor(actor.getId());
+        } else {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to create products");
+        }
+        return createProduct(request, shop);
     }
 
     @Transactional
@@ -79,11 +129,11 @@ public class ProductService {
     }
 
     @Transactional
-    public ProductResponse updateProduct(UUID id, ProductRequest request, UUID currentUserId) {
+    public ProductResponse updateProduct(UUID id, ProductRequest request, AppUser actor) {
         Product product = findProductOrThrow(id);
-        assertOwner(product, currentUserId);
+        authorizeWrite(product, actor);
 
-        applyRequest(product, request);
+        applyRequest(product, request);   // vendor is never changed on update
         validateCategoryRules(product);
 
         Product saved = productRepository.save(product);
@@ -91,10 +141,37 @@ public class ProductService {
     }
 
     @Transactional
-    public void deleteProduct(UUID id, UUID currentUserId) {
+    public void deleteProduct(UUID id, AppUser actor) {
         Product product = findProductOrThrow(id);
-        assertOwner(product, currentUserId);
+        authorizeWrite(product, actor);
         productRepository.delete(product);
+    }
+
+    // ---------- helpers ----------
+
+    private VendorProfile resolveShopForAdmin(UUID vendorId) {
+        if (vendorId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "vendorId query parameter is required when an admin creates a product");
+        }
+        VendorProfile shop = vendorProfileRepository.findById(vendorId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Vendor not found: " + vendorId));
+        if (shop.getStatus() != VendorStatus.APPROVED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vendor is not approved");
+        }
+        return shop;
+    }
+
+    private void authorizeWrite(Product product, AppUser actor) {
+        if (actor.getRole() == Roles.ADMIN) {
+            return;
+        }
+        if (actor.getRole() != Roles.VENDOR) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to modify products");
+        }
+        vendorProfileService.requireApprovedVendor(actor.getId());   // 403 if pending/blocked
+        assertOwner(product, actor.getId());
     }
 
     private Product findProductOrThrow(UUID id) {
