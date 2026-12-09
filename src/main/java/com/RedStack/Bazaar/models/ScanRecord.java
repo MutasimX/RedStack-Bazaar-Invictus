@@ -19,8 +19,6 @@ public class ScanRecord {
     @Column(length = 4000)
     private String input;
 
-    // Stores decoded box totals as a comma-separated list.
-    // Example: [12, 5, 30]
     @Column(length = 4000)
     private String output;
 
@@ -32,5 +30,55 @@ public class ScanRecord {
 
 
 
+    public UUID getId() {
+        return id;
+    }
 
+    public LocalDateTime getTimestamp() {
+        return timestamp;
+    }
+
+    public void setTimestamp(LocalDateTime timestamp) {
+        this.timestamp = timestamp;
+    }
+
+    public String getSourceIp() {
+        return sourceIp;
+    }
+
+    public void setSourceIp(String sourceIp) {
+        this.sourceIp = sourceIp;
+    }
+
+    public String getInput() {
+        return input;
+    }
+
+    public void setInput(String input) {
+        this.input = input;
+    }
+
+    public String getOutput() {
+        return output;
+    }
+
+    public void setOutput(String output) {
+        this.output = output;
+    }
+
+    public Product getProduct() {
+        return product;
+    }
+
+    public void setProduct(Product product) {
+        this.product = product;
+    }
+
+    public AppUser getScannedBy() {
+        return scannedBy;
+    }
+
+    public void setScannedBy(AppUser scannedBy) {
+        this.scannedBy = scannedBy;
+    }
 }
