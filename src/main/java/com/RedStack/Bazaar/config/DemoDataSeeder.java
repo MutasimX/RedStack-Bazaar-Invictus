@@ -3,6 +3,7 @@ package com.RedStack.Bazaar.config;
 import com.RedStack.Bazaar.dto.OrderItemRequest;
 import com.RedStack.Bazaar.dto.OrderRequest;
 import com.RedStack.Bazaar.dto.ProductRequest;
+import com.RedStack.Bazaar.dto.ScanRequest;
 import com.RedStack.Bazaar.dto.VendorProfileResponse;
 import com.RedStack.Bazaar.enums.Category;
 import com.RedStack.Bazaar.enums.Roles;
@@ -13,9 +14,11 @@ import com.RedStack.Bazaar.models.VendorProfile;
 import com.RedStack.Bazaar.repositories.AppUserRepository;
 import com.RedStack.Bazaar.repositories.CustomerOrderRepository;
 import com.RedStack.Bazaar.repositories.ProductRepository;
+import com.RedStack.Bazaar.repositories.ScanRecordRepository;
 import com.RedStack.Bazaar.repositories.VendorProfileRepository;
 import com.RedStack.Bazaar.services.OrderService;
 import com.RedStack.Bazaar.services.ProductService;
+import com.RedStack.Bazaar.services.ScanService;
 import com.RedStack.Bazaar.services.VendorProfileService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +45,8 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final VendorProfileService vendorProfileService;
     private final ProductService productService;
     private final OrderService orderService;
+    private final ScanService scanService;
+    private final ScanRecordRepository scans;
     private final PasswordEncoder passwordEncoder;
     private final String demoPassword;
 
@@ -52,6 +57,8 @@ public class DemoDataSeeder implements CommandLineRunner {
                           VendorProfileService vendorProfileService,
                           ProductService productService,
                           OrderService orderService,
+                          ScanService scanService,
+                          ScanRecordRepository scans,
                           PasswordEncoder passwordEncoder,
                           @Value("${app.demo.password}") String demoPassword) {
         this.users = users;
@@ -61,6 +68,8 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.vendorProfileService = vendorProfileService;
         this.productService = productService;
         this.orderService = orderService;
+        this.scanService = scanService;
+        this.scans = scans;
         this.passwordEncoder = passwordEncoder;
         this.demoPassword = demoPassword;
     }
@@ -93,7 +102,11 @@ public class DemoDataSeeder implements CommandLineRunner {
             log.info("Demo orders and invoices created");
         }
 
-        // 5. Scans: add after #90 (scanner endpoints) is merged
+        // 5. Scans (stock is added by ScanService): only when empty
+        if (scans.count() == 0) {
+            seedScans();
+            log.info("Demo scans created");
+        }
     }
 
     private AppUser createUser(String email, Roles role) {
@@ -183,5 +196,20 @@ public class DemoDataSeeder implements CommandLineRunner {
                 new OrderItemRequest(inStock.get(2).getId(), 1),
                 new OrderItemRequest(inStock.get(3).getId(), 3),
                 new OrderItemRequest(inStock.get(4).getId(), 1))));
+    }
+
+    // Goes through ScanService: the sequence is checked, stock goes up and a ScanRecord is saved
+    private void seedScans() {
+        // Only scan products with plenty of stock, so the low-stock ones stay below 5
+        List<Product> inStock = products.findAll().stream()
+                .filter(product -> product.getStock() >= 10)
+                .toList();
+
+        String staff = "staff@redstack.om";
+        String sourceIp = "127.0.0.1";
+
+        scanService.receiveDelivery(new ScanRequest(inStock.get(0).getId(), "abbcc"), staff, sourceIp);      // [2, 6]    -> +8
+        scanService.receiveDelivery(new ScanRequest(inStock.get(1).getId(), "aa"), staff, sourceIp);         // [1]       -> +1
+        scanService.receiveDelivery(new ScanRequest(inStock.get(2).getId(), "abcdabcdab"), staff, sourceIp); // [2, 7, 7] -> +16
     }
 }
