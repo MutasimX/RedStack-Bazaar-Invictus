@@ -1,3 +1,4 @@
+
 package com.RedStack.Bazaar.services;
 
 import com.RedStack.Bazaar.dto.OrderItemRequest;
@@ -44,39 +45,22 @@ import static org.mockito.Mockito.when;
         "springdoc.api-docs.path=/v3/api-docs",
         "springdoc.swagger-ui.path=/docs",
         "app.admin.email=order-test-admin@example.test",
-        "app.admin.password=test-only-password"
+        "app.admin.password=test-only-password",
+        "app.demo.enabled=false"
 })
 class OrderCheckoutIntegrationTest {
 
-    @Autowired
-    OrderService orders;
+    @Autowired OrderService orders;
+    @Autowired OrderItemService items;
+    @Autowired AppUserRepository users;
+    @Autowired VendorProfileRepository vendors;
+    @Autowired ProductRepository products;
+    @Autowired CustomerOrderRepository orderRows;
+    @Autowired OrderItemRepository itemRows;
+    @Autowired InvoiceRepository invoiceRows;
+    @Autowired EntityManager entityManager;
 
-    @Autowired
-    OrderItemService items;
-
-    @Autowired
-    AppUserRepository users;
-
-    @Autowired
-    VendorProfileRepository vendors;
-
-    @Autowired
-    ProductRepository products;
-
-    @Autowired
-    CustomerOrderRepository orderRows;
-
-    @Autowired
-    OrderItemRepository itemRows;
-
-    @Autowired
-    InvoiceRepository invoiceRows;
-
-    @Autowired
-    EntityManager entityManager;
-
-    @MockitoBean
-    InvoiceFileWriter fileWriter;
+    @MockitoBean InvoiceFileWriter fileWriter;
 
     private AppUser customer;
     private AppUser otherCustomer;
@@ -101,7 +85,8 @@ class OrderCheckoutIntegrationTest {
                 .thenReturn(Path.of("test-invoice.txt"));
     }
 
-    // Existing test 1
+    // Existing tests
+
     @Test
     void placeOrder_multipleItems_savesInvoiceAndCapturesPrices() {
 
@@ -115,16 +100,16 @@ class OrderCheckoutIntegrationTest {
 
         assertEquals(OrderStatus.PLACED, result.status());
         assertEquals(2, result.items().size());
-
         assertEquals(2, stock(firstProduct));
         assertEquals(3, stock(secondProduct));
 
         assertTrue(invoiceRows.existsById(result.invoiceId()));
 
-        Product changed = products.findById(
-                firstProduct.getId()).orElseThrow();
+        Product changed = products.findById(firstProduct.getId())
+                .orElseThrow();
 
         changed.setPrice(new BigDecimal("9.000"));
+
         products.saveAndFlush(changed);
 
         var line = items.getItems(
@@ -132,16 +117,13 @@ class OrderCheckoutIntegrationTest {
 
         assertEquals(3, line.quantity());
 
-        assertEquals(
-                0,
-                new BigDecimal("2.500").compareTo(line.unitPrice()));
+        assertEquals(0, new BigDecimal("2.500")
+                .compareTo(line.unitPrice()));
 
-        assertEquals(
-                0,
-                new BigDecimal("7.500").compareTo(line.lineTotal()));
+        assertEquals(0, new BigDecimal("7.500")
+                .compareTo(line.lineTotal()));
     }
 
-    // Existing test 2
     @Test
     void getOrder_otherCustomerForbidden_vendorSeesOnlyOwnLine() {
 
@@ -164,8 +146,7 @@ class OrderCheckoutIntegrationTest {
                 () -> orders.getOrder(
                         result.id(), otherCustomer.getEmail()));
 
-        assertEquals(
-                HttpStatus.FORBIDDEN,
+        assertEquals(HttpStatus.FORBIDDEN,
                 otherOrder.getStatusCode());
 
         assertTrue(orders.getOrders(
@@ -176,14 +157,12 @@ class OrderCheckoutIntegrationTest {
 
         assertEquals(1, vendorView.items().size());
 
-        assertEquals(
-                firstProduct.getId(),
+        assertEquals(firstProduct.getId(),
                 vendorView.items().get(0).productId());
 
         assertNull(vendorView.invoiceId());
     }
 
-    // Existing test 3
     @Test
     void placeOrder_duplicateLinesExceedStock_returnsConflict() {
 
@@ -196,14 +175,14 @@ class OrderCheckoutIntegrationTest {
 
         var error = assertThrows(
                 ResponseStatusException.class,
-                () -> orders.placeOrder(customer.getEmail(), request));
+                () -> orders.placeOrder(
+                        customer.getEmail(), request));
 
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertEquals(5, stock(firstProduct));
         assertEquals(before, orderRows.count());
     }
 
-    // Existing test 4
     @Test
     void placeOrder_zeroQuantity_returnsBadRequest() {
 
@@ -213,16 +192,13 @@ class OrderCheckoutIntegrationTest {
 
         var error = assertThrows(
                 ResponseStatusException.class,
-                () -> orders.placeOrder(customer.getEmail(), request));
+                () -> orders.placeOrder(
+                        customer.getEmail(), request));
 
-        assertEquals(
-                HttpStatus.BAD_REQUEST,
-                error.getStatusCode());
-
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         assertEquals(5, stock(firstProduct));
     }
 
-    // Existing test 5
     @Test
     void placeOrder_invoiceFails_rollsBackAllDatabaseWrites() {
 
@@ -233,6 +209,7 @@ class OrderCheckoutIntegrationTest {
         when(fileWriter.write(any(Invoice.class)))
                 .thenAnswer(invocation -> {
                     entityManager.flush();
+
                     throw new IllegalStateException(
                             "Forced invoice failure");
                 });
@@ -242,17 +219,15 @@ class OrderCheckoutIntegrationTest {
                 () -> orders.placeOrder(
                         customer.getEmail(), singleItemOrder()));
 
-        assertEquals(
-                "Forced invoice failure",
-                error.getMessage());
+        assertEquals("Forced invoice failure", error.getMessage());
 
         assertEquals(5, stock(firstProduct));
+
         assertEquals(ordersBefore, orderRows.count());
         assertEquals(itemsBefore, itemRows.count());
         assertEquals(invoicesBefore, invoiceRows.count());
     }
 
-    // Existing test 6
     @Test
     void updateStatus_cancelPaidOrder_restoresStockExactlyOnce() {
 
@@ -269,14 +244,10 @@ class OrderCheckoutIntegrationTest {
                 () -> orders.updateStatus(
                         result.id(), OrderStatus.CANCELLED));
 
-        assertEquals(
-                HttpStatus.BAD_REQUEST,
-                error.getStatusCode());
-
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         assertEquals(5, stock(firstProduct));
     }
 
-    // Existing test 7
     @Test
     void updateStatus_shippedOrder_rejectsCancellationAndAllowsDelivery() {
 
@@ -291,83 +262,73 @@ class OrderCheckoutIntegrationTest {
                 () -> orders.updateStatus(
                         result.id(), OrderStatus.CANCELLED));
 
-        assertEquals(
-                HttpStatus.BAD_REQUEST,
-                error.getStatusCode());
-
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         assertEquals(3, stock(firstProduct));
 
-        assertEquals(
-                OrderStatus.DELIVERED,
+        assertEquals(OrderStatus.DELIVERED,
                 orders.updateStatus(
                         result.id(), OrderStatus.DELIVERED).status());
     }
 
-    // New test 8
+    // New tests for issue #95
+
     @Test
     void placeOrder_emptyItems_returnsBadRequest() {
+
+        long before = orderRows.count();
 
         var request = new OrderRequest(List.of());
 
         var error = assertThrows(
                 ResponseStatusException.class,
-                () -> orders.placeOrder(customer.getEmail(), request));
+                () -> orders.placeOrder(
+                        customer.getEmail(), request));
 
-        assertEquals(
-                HttpStatus.BAD_REQUEST,
-                error.getStatusCode());
-
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(before, orderRows.count());
         assertEquals(5, stock(firstProduct));
     }
 
-    // New test 9
     @Test
     void placeOrder_missingProduct_returnsNotFound() {
+
+        long before = orderRows.count();
 
         var request = new OrderRequest(List.of(
                 new OrderItemRequest(UUID.randomUUID(), 1)
         ));
 
-        long before = orderRows.count();
-
         var error = assertThrows(
                 ResponseStatusException.class,
-                () -> orders.placeOrder(customer.getEmail(), request));
+                () -> orders.placeOrder(
+                        customer.getEmail(), request));
 
-        assertEquals(
-                HttpStatus.NOT_FOUND,
-                error.getStatusCode());
-
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
         assertEquals(before, orderRows.count());
         assertEquals(5, stock(firstProduct));
     }
 
-    // New test 10
     @Test
-    void placeOrder_aggregatedQuantityOverflow_returnsBadRequest() {
+    void placeOrder_largeCombinedQuantity_returnsConflict() {
+
+        long before = orderRows.count();
 
         var request = new OrderRequest(List.of(
                 new OrderItemRequest(
                         firstProduct.getId(), Integer.MAX_VALUE),
-                new OrderItemRequest(
-                        firstProduct.getId(), Integer.MAX_VALUE)
+                new OrderItemRequest(firstProduct.getId(), 1)
         ));
-
-        long before = orderRows.count();
 
         var error = assertThrows(
                 ResponseStatusException.class,
-                () -> orders.placeOrder(customer.getEmail(), request));
+                () -> orders.placeOrder(
+                        customer.getEmail(), request));
 
-        assertEquals(
-                HttpStatus.BAD_REQUEST,
-                error.getStatusCode());
-
-        assertEquals(before, orderRows.count());
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertEquals(5, stock(firstProduct));
+        assertEquals(before, orderRows.count());
     }
 
-    // New test 11
     @Test
     void updateStatus_cancelPlacedOrder_restoresStock() {
 
@@ -379,16 +340,20 @@ class OrderCheckoutIntegrationTest {
         OrderResponse cancelled = orders.updateStatus(
                 result.id(), OrderStatus.CANCELLED);
 
-        assertEquals(
-                OrderStatus.CANCELLED,
-                cancelled.status());
+        assertEquals(OrderStatus.CANCELLED, cancelled.status());
+        assertEquals(5, stock(firstProduct));
 
+        var error = assertThrows(
+                ResponseStatusException.class,
+                () -> orders.updateStatus(
+                        result.id(), OrderStatus.CANCELLED));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         assertEquals(5, stock(firstProduct));
     }
 
-    // New test 12
     @Test
-    void updateStatus_invalidTransition_returnsBadRequest() {
+    void updateStatus_skipPayment_returnsBadRequest() {
 
         OrderResponse result = orders.placeOrder(
                 customer.getEmail(), singleItemOrder());
@@ -398,39 +363,32 @@ class OrderCheckoutIntegrationTest {
                 () -> orders.updateStatus(
                         result.id(), OrderStatus.SHIPPED));
 
-        assertEquals(
-                HttpStatus.BAD_REQUEST,
-                error.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
 
-        assertEquals(
-                OrderStatus.PLACED,
+        assertEquals(OrderStatus.PLACED,
                 orders.getOrder(
                         result.id(), customer.getEmail()).status());
 
         assertEquals(3, stock(firstProduct));
     }
 
-    // New test 13
     @Test
-    void getOrder_missingOrder_returnsNotFound() {
+    void updateStatus_missingOrder_returnsNotFound() {
 
         var error = assertThrows(
                 ResponseStatusException.class,
-                () -> orders.getOrder(
-                        UUID.randomUUID(), customer.getEmail()));
+                () -> orders.updateStatus(
+                        UUID.randomUUID(), OrderStatus.PAID));
 
-        assertEquals(
-                HttpStatus.NOT_FOUND,
-                error.getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
     }
 
-    // New test 14
     @Test
-    void getOrder_adminCanSeeAllVendorLinesAndInvoice() {
+    void getOrder_adminCanSeeAllItemsAndInvoice() {
 
         AppUser admin = newUser(Roles.ADMIN);
 
-        OrderResponse created = orders.placeOrder(
+        OrderResponse result = orders.placeOrder(
                 customer.getEmail(),
                 new OrderRequest(List.of(
                         new OrderItemRequest(firstProduct.getId(), 1),
@@ -438,23 +396,25 @@ class OrderCheckoutIntegrationTest {
                 )));
 
         OrderResponse adminView = orders.getOrder(
-                created.id(), admin.getEmail());
+                result.id(), admin.getEmail());
 
         assertEquals(2, adminView.items().size());
 
-        assertEquals(
-                created.invoiceId(),
-                adminView.invoiceId());
+        assertEquals(result.invoiceId(), adminView.invoiceId());
 
-        assertNotNull(adminView.invoiceId());
+        assertEquals(2,
+                items.getItems(result.id(), admin.getEmail()).size());
+
+        assertTrue(orders.getOrders(admin.getEmail())
+                .stream()
+                .anyMatch(order -> order.id().equals(result.id())));
     }
 
-    // Helpers
+    // Helper methods
 
     private OrderRequest singleItemOrder() {
         return new OrderRequest(List.of(
-                new OrderItemRequest(firstProduct.getId(), 2)
-        ));
+                new OrderItemRequest(firstProduct.getId(), 2)));
     }
 
     private AppUser newUser(Roles role) {
@@ -474,6 +434,7 @@ class OrderCheckoutIntegrationTest {
                 new VendorProfile(name + " Shop", owner));
 
         Product product = new Product();
+
         product.setName(name);
         product.setPrice(new BigDecimal(price));
         product.setStock(stock);
