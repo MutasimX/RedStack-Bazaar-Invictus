@@ -20,4 +20,28 @@ public class ScanResponse {
         this.stockNow = stockNow;
         this.scannedBy = scannedBy;
     }
+
+
+
+
+
+    public UUID getScanId() {
+        return scanId;
+    }
+
+    public List<Integer> getBoxes() {
+        return boxes;
+    }
+
+    public int getUnitsAdded() {
+        return unitsAdded;
+    }
+
+    public int getStockNow() {
+        return stockNow;
+    }
+
+    public String getScannedBy() {
+        return scannedBy;
+    }
 }
