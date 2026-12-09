@@ -16,12 +16,12 @@ public class ScanRecord {
 
     private String sourceIp;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(length = 4000)
     private String input;
 
     // Stores decoded box totals as a comma-separated list.
     // Example: [12, 5, 30]
-    @Column(columnDefinition = "TEXT")
+    @Column(length = 4000)
     private String output;
 
     @ManyToOne(fetch = FetchType.LAZY)
