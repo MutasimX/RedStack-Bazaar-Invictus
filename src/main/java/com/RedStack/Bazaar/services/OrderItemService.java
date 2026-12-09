@@ -83,7 +83,7 @@ public class OrderItemService {
                         "Insufficient stock for " + product.getName());
             }
 
-            int quantity = (int) requested;
+            int quantity = Math.toIntExact(requested);
 
             product.reduceStock(quantity);
             order.addItem(product, quantity);

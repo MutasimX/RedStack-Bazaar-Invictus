@@ -5,6 +5,7 @@ import com.RedStack.Bazaar.dto.ProductResponse;
 import com.RedStack.Bazaar.enums.Category;
 import com.RedStack.Bazaar.enums.Roles;
 import com.RedStack.Bazaar.enums.VendorStatus;
+import com.RedStack.Bazaar.exceptions.ExchangeRateUnavailableException;
 import com.RedStack.Bazaar.models.AppUser;
 import com.RedStack.Bazaar.models.Product;
 import com.RedStack.Bazaar.models.VendorProfile;
@@ -14,6 +15,8 @@ import com.RedStack.Bazaar.rules.CategoryRule;
 import com.RedStack.Bazaar.rules.ToysRule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -34,6 +37,7 @@ class ProductServiceTest {
     ProductRepository repo = mock(ProductRepository.class);
     VendorProfileService vendorService = mock(VendorProfileService.class);
     VendorProfileRepository vendorRepo = mock(VendorProfileRepository.class);
+    ExchangeRateClient rates = mock(ExchangeRateClient.class);
     ProductService service;
 
     AppUser owner = user(Roles.VENDOR);
@@ -54,7 +58,7 @@ class ProductServiceTest {
     void setUp() {
         service = new ProductService(repo,
                 Map.<Category, CategoryRule>of(Category.TOYS, new ToysRule()),
-                vendorService, vendorRepo);
+                vendorService, vendorRepo, rates);
         when(shop.getId()).thenReturn(shopId);
         when(shop.getOwner()).thenReturn(owner);
         when(shop.getShopName()).thenReturn("Shop");
@@ -197,5 +201,109 @@ class ProductServiceTest {
         service.searchProducts(null, "  lego ", null, null, PageRequest.of(2, 500, Sort.by("price")));
         verify(repo).searchCatalog(isNull(), eq("lego"), isNull(), isNull(),
                 eq(PageRequest.of(2, 100, Sort.by("price"))));
+    }
+
+
+
+    private UUID stubProduct(Product p) {
+        UUID id = UUID.randomUUID();
+        when(repo.findById(id)).thenReturn(Optional.of(p));
+        return id;
+    }
+
+    private Product pricedAt(String omr) {
+        Product p = existing();
+        p.setPrice(new BigDecimal(omr));
+        return p;
+    }
+
+    @Test void currencyRate2point5Converts10OmrTo25Usd_andLaterOmrRequestIsStill10() {
+        Product p = pricedAt("10");
+        UUID id = stubProduct(p);
+        when(rates.rateFromOmr("USD")).thenReturn(new BigDecimal("2.5"));
+
+        ProductResponse usd = service.getProductById(id, "USD");
+        assertEquals(0, new BigDecimal("25").compareTo(usd.getPrice()));
+        assertEquals("USD", usd.getCurrency());
+
+        ProductResponse omr = service.getProductById(id, "OMR");
+        assertEquals(0, BigDecimal.TEN.compareTo(omr.getPrice()));
+        assertEquals("OMR", omr.getCurrency());
+
+        assertEquals(0, BigDecimal.TEN.compareTo(p.getPrice()));   // stored price untouched
+        verify(repo, never()).save(any());
+    }
+
+    @Test void currencyMixedCaseAndSpacesAreNormalised() {
+        UUID id = stubProduct(pricedAt("10"));
+        when(rates.rateFromOmr("USD")).thenReturn(new BigDecimal("2.5"));
+
+        ProductResponse r = service.getProductById(id, " uSd ");
+
+        assertEquals("USD", r.getCurrency());
+        verify(rates).rateFromOmr("USD");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "OMR", "omr"})
+    void currencyBlankOrOmrSkipsExternalCall(String currency) {
+        UUID id = stubProduct(pricedAt("10"));
+
+        ProductResponse r = service.getProductById(id, currency);
+
+        assertEquals("OMR", r.getCurrency());
+        assertEquals(0, BigDecimal.TEN.compareTo(r.getPrice()));
+        verifyNoInteractions(rates);
+    }
+
+    @Test void currencyNullSkipsExternalCall() {
+        UUID id = stubProduct(pricedAt("10"));
+
+        assertEquals("OMR", service.getProductById(id, null).getCurrency());
+        verifyNoInteractions(rates);
+    }
+
+    @Test void currencyProviderFailureFallsBackToOmr() {
+        UUID id = stubProduct(pricedAt("10"));
+        when(rates.rateFromOmr("EUR")).thenThrow(new ExchangeRateUnavailableException("timeout"));
+
+        ProductResponse r = service.getProductById(id, "EUR");
+
+        assertEquals("OMR", r.getCurrency());
+        assertEquals(0, BigDecimal.TEN.compareTo(r.getPrice()));
+    }
+
+    @Test void currencyUnknownToProviderFallsBackToOmr() {
+        UUID id = stubProduct(pricedAt("10"));
+        when(rates.rateFromOmr("XYZ")).thenThrow(new ExchangeRateUnavailableException("No rate for XYZ"));
+
+        ProductResponse r = service.getProductById(id, "XYZ");
+
+        assertEquals("OMR", r.getCurrency());
+        assertEquals(0, BigDecimal.TEN.compareTo(r.getPrice()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"US", "US1", "DOLLAR", "$$$"})
+    void currencyMalformedCodeReturns400(String currency) {
+        UUID id = stubProduct(pricedAt("10"));
+
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.getProductById(id, currency));
+        verifyNoInteractions(rates);
+    }
+
+    @Test void currencyConvertedPriceRoundsHalfUpToTwoDecimals() {
+        UUID id = stubProduct(pricedAt("0.125"));
+        when(rates.rateFromOmr("USD")).thenReturn(new BigDecimal("2.6"));   // 0.325 -> 0.33
+
+        assertEquals(new BigDecimal("0.33"), service.getProductById(id, "USD").getPrice());
+    }
+
+    @Test void currencyMissingProductReturns404WithoutCallingProvider() {
+        UUID id = UUID.randomUUID();
+        when(repo.findById(id)).thenReturn(Optional.empty());
+
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.getProductById(id, "USD"));
+        verifyNoInteractions(rates);
     }
 }

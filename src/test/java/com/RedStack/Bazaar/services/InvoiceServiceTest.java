@@ -167,6 +167,30 @@ class InvoiceServiceTest {
     }
 
     @Test
+    void numberingContinuesAfterTheHighestNumberWhenThereIsAGap() {
+        // Saved invoices are 1, 2 and 4 (number 3 was rolled back), so count() would be 3
+        InvoiceRepository repository = mock(InvoiceRepository.class);
+        when(repository.count()).thenReturn(3L);
+        when(repository.findHighestInvoiceNumber()).thenReturn(Optional.of("INV-2026-000004"));
+        InvoiceService restarted = new InvoiceService(repository, null, rules);
+
+        restarted.initCounter(); // what Spring does on startup
+
+        assertTrue(restarted.nextInvoiceNumber().endsWith("-000005"));
+    }
+
+    @Test
+    void numberingStartsAtOneWhenThereAreNoInvoices() {
+        InvoiceRepository repository = mock(InvoiceRepository.class);
+        when(repository.findHighestInvoiceNumber()).thenReturn(Optional.empty());
+        InvoiceService fresh = new InvoiceService(repository, null, rules);
+
+        fresh.initCounter();
+
+        assertTrue(fresh.nextInvoiceNumber().endsWith("-000001"));
+    }
+
+    @Test
     void builderRefusesAnInvoiceWithoutTotal() {
         Invoice.Builder builder = new Invoice.Builder()
                 .order(order)

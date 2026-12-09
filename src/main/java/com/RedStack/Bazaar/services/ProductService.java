@@ -5,6 +5,7 @@ import com.RedStack.Bazaar.dto.ProductResponse;
 import com.RedStack.Bazaar.enums.Category;
 import com.RedStack.Bazaar.enums.Roles;
 import com.RedStack.Bazaar.enums.VendorStatus;
+import com.RedStack.Bazaar.exceptions.ExchangeRateUnavailableException;
 import com.RedStack.Bazaar.models.AppUser;
 import com.RedStack.Bazaar.models.Product;
 import com.RedStack.Bazaar.models.VendorProfile;
@@ -24,9 +25,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class ProductService {
@@ -35,24 +38,30 @@ public class ProductService {
     private static final Set<String> SORTABLE = Set.of("name", "price", "stock", "category");
     private static final int MAX_PAGE_SIZE = 100;
 
+    static final String BASE_CURRENCY = "OMR";
+    private static final Pattern CURRENCY_CODE = Pattern.compile("[A-Z]{3}");
+    private static final int CONVERTED_SCALE = 2;
+
     private final ProductRepository productRepository;
     private final Map<Category, CategoryRule> categoryRules;
     private final VendorProfileService vendorProfileService;
     private final VendorProfileRepository vendorProfileRepository;
+    private final ExchangeRateClient exchangeRateClient;
 
     public ProductService(
             ProductRepository productRepository,
             Map<Category, CategoryRule> categoryRules,
             VendorProfileService vendorProfileService,
-            VendorProfileRepository vendorProfileRepository
+            VendorProfileRepository vendorProfileRepository,
+            ExchangeRateClient exchangeRateClient
     ) {
         this.productRepository = productRepository;
         this.categoryRules = categoryRules;
         this.vendorProfileService = vendorProfileService;
         this.vendorProfileRepository = vendorProfileRepository;
+        this.exchangeRateClient = exchangeRateClient;
     }
 
-    // ---------- public reads ----------
 
     @Transactional(readOnly = true)
     public Page<ProductResponse> searchProducts(
@@ -76,29 +85,38 @@ public class ProductService {
         String term = (q == null) ? null : q.trim();
 
         return productRepository.searchCatalog(category, term, minPrice, maxPrice, safe)
-                .map(product -> ProductResponse.fromEntity(product, product.getPrice(), "OMR"));
+                .map(product -> ProductResponse.fromEntity(product, product.getPrice(), BASE_CURRENCY));
     }
 
+    /**
+     * F7: price in another currency.
+     * Missing/blank/OMR -> stored OMR price, no external call.
+     * Malformed code -> 400. Provider failure, timeout, bad data or unknown code -> OMR price + WARN log.
+     * The stored product price is never modified.
+     */
     @Transactional(readOnly = true)
     public ProductResponse getProductById(UUID id, String currency) {
         Product product = findProductOrThrow(id);
-        String targetCurrency = (currency == null || currency.isBlank())
-                ? "OMR"
-                : currency.trim().toUpperCase();
+        String target = normalizeCurrency(currency);
 
-        BigDecimal convertedPrice = convertCurrency(product.getPrice(), targetCurrency);
-        String appliedCurrency = convertedPrice != null ? targetCurrency : "OMR";
-        BigDecimal finalPrice = convertedPrice != null ? convertedPrice : product.getPrice();
+        if (target == null || BASE_CURRENCY.equals(target)) {
+            return ProductResponse.fromEntity(product, product.getPrice(), BASE_CURRENCY);
+        }
 
-        return ProductResponse.fromEntity(product, finalPrice, appliedCurrency);
+        try {
+            BigDecimal rate = exchangeRateClient.rateFromOmr(target);
+            BigDecimal converted = product.getPrice()
+                    .multiply(rate)
+                    .setScale(CONVERTED_SCALE, RoundingMode.HALF_UP);
+            return ProductResponse.fromEntity(product, converted, target);
+        } catch (ExchangeRateUnavailableException ex) {
+            log.warn("Exchange rate OMR->{} unavailable ({}); returning OMR price for product {}",
+                    target, ex.getMessage(), id);
+            return ProductResponse.fromEntity(product, product.getPrice(), BASE_CURRENCY);
+        }
     }
 
-    // ---------- writes (VENDOR own / ADMIN any) ----------
 
-    /**
-     * VENDOR: always creates under the caller's own approved shop; vendorId is ignored.
-     * ADMIN: vendorId (query parameter) selects an existing approved shop and is required.
-     */
     @Transactional
     public ProductResponse createProduct(ProductRequest request, AppUser actor, UUID vendorId) {
         VendorProfile shop;
@@ -125,7 +143,7 @@ public class ProductService {
         validateCategoryRules(product);
 
         Product saved = productRepository.save(product);
-        return ProductResponse.fromEntity(saved, saved.getPrice(), "OMR");
+        return ProductResponse.fromEntity(saved, saved.getPrice(), BASE_CURRENCY);
     }
 
     @Transactional
@@ -137,7 +155,7 @@ public class ProductService {
         validateCategoryRules(product);
 
         Product saved = productRepository.save(product);
-        return ProductResponse.fromEntity(saved, saved.getPrice(), "OMR");
+        return ProductResponse.fromEntity(saved, saved.getPrice(), BASE_CURRENCY);
     }
 
     @Transactional
@@ -147,7 +165,17 @@ public class ProductService {
         productRepository.delete(product);
     }
 
-    // ---------- helpers ----------
+    private static String normalizeCurrency(String currency) {
+        if (currency == null || currency.isBlank()) {
+            return null;
+        }
+        String code = currency.trim().toUpperCase(Locale.ROOT);
+        if (!CURRENCY_CODE.matcher(code).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "currency must be a 3-letter code such as USD");
+        }
+        return code;
+    }
 
     private VendorProfile resolveShopForAdmin(UUID vendorId) {
         if (vendorId == null) {
@@ -196,24 +224,6 @@ public class ProductService {
         if (rule != null) {
             rule.validate(product);
         }
-    }
-
-    private BigDecimal convertCurrency(BigDecimal omrAmount, String targetCurrency) {
-        if ("OMR".equals(targetCurrency)) {
-            return omrAmount;
-        }
-        try {
-            BigDecimal rate = fetchRateFromApi(targetCurrency);
-            return omrAmount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
-        } catch (Exception ex) {
-            log.warn("Exchange rate lookup failed for currency {}; falling back to OMR", targetCurrency, ex);
-            return null;
-        }
-    }
-
-    private BigDecimal fetchRateFromApi(String targetCurrency) {
-        // Wire your Unirest client with timeout here (F7)
-        throw new UnsupportedOperationException("Unirest exchange-rate client not yet wired");
     }
 
     private void applyRequest(Product product, ProductRequest request) {
