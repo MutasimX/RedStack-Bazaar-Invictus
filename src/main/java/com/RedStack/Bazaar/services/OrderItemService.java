@@ -35,70 +35,107 @@ public class OrderItemService {
         this.users = users;
     }
 
-    // Checkout owns the transaction. A line cannot be written independently.
+    // Checkout owns the transaction.
+    // Order items cannot be written independently.
     @Transactional(propagation = Propagation.MANDATORY)
-    public void addItems(CustomerOrder order, List<OrderItemRequest> requests) {
+    public void addItems(CustomerOrder order,
+                         List<OrderItemRequest> requests) {
+
         if (requests == null || requests.isEmpty()) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "At least one order item is required");
+                    HttpStatus.BAD_REQUEST,
+                    "At least one order item is required");
         }
 
         Map<UUID, Long> quantities = new TreeMap<>();
 
         for (OrderItemRequest request : requests) {
-            if (request == null || request.productId() == null
-                    || request.quantity() == null || request.quantity() <= 0) {
+            if (request == null
+                    || request.productId() == null
+                    || request.quantity() == null
+                    || request.quantity() <= 0) {
+
                 throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Each item needs a productId and a positive quantity");
+                        HttpStatus.BAD_REQUEST,
+                        "Each item needs a productId and a positive quantity");
             }
 
-            quantities.merge(request.productId(), request.quantity().longValue(), Long::sum);
+            quantities.merge(
+                    request.productId(),
+                    request.quantity().longValue(),
+                    Long::sum);
         }
 
         for (Map.Entry<UUID, Long> entry : quantities.entrySet()) {
-            Product product = products.findByIdWithOptimisticLock(entry.getKey())
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND, "Product not found: " + entry.getKey()));
 
             long requested = entry.getValue();
-            if (requested > product.getStock()) {
+
+            // Duplicate lines can overflow Integer.MAX_VALUE.
+            if (requested > Integer.MAX_VALUE) {
                 throw new ResponseStatusException(
-                        HttpStatus.CONFLICT, "Insufficient stock for " + product.getName());
+                        HttpStatus.BAD_REQUEST,
+                        "Combined product quantity is too large");
             }
 
-            int quantity = Math.toIntExact(requested);
+            Product product = products
+                    .findByIdWithOptimisticLock(entry.getKey())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Product not found: " + entry.getKey()));
+
+            if (requested > product.getStock()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Insufficient stock for " + product.getName());
+            }
+
+            int quantity = (int) requested;
+
             product.reduceStock(quantity);
             order.addItem(product, quantity);
         }
     }
 
     @Transactional(readOnly = true)
-    public List<OrderItemResponse> getItems(UUID orderId, String email) {
+    public List<OrderItemResponse> getItems(UUID orderId,
+                                            String email) {
+
         AppUser caller = users.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED, "Signed-in account not found"));
+                        HttpStatus.UNAUTHORIZED,
+                        "Signed-in account not found"));
 
         CustomerOrder order = orders.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Order not found"));
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"));
 
         return visibleItems(order, caller);
     }
 
-    // Called inside a read or checkout transaction so lazy associations are available.
-    List<OrderItemResponse> visibleItems(CustomerOrder order, AppUser caller) {
+    // Called inside an existing transaction.
+    List<OrderItemResponse> visibleItems(CustomerOrder order,
+                                         AppUser caller) {
+
         if (caller.getRole() == Roles.ADMIN
                 || (caller.getRole() == Roles.CUSTOMER
-                && order.getCustomer().getId().equals(caller.getId()))) {
+                && order.getCustomer().getId()
+                .equals(caller.getId()))) {
+
             return order.getItems().stream()
                     .map(OrderItemResponse::fromEntity)
                     .toList();
         }
 
         if (caller.getRole() == Roles.VENDOR) {
-            List<OrderItemResponse> ownLines = order.getItems().stream()
-                    .filter(item -> item.getProduct().getVendor().getOwner()
-                            .getId().equals(caller.getId()))
+
+            List<OrderItemResponse> ownLines = order.getItems()
+                    .stream()
+                    .filter(item -> item.getProduct()
+                            .getVendor()
+                            .getOwner()
+                            .getId()
+                            .equals(caller.getId()))
                     .map(OrderItemResponse::fromEntity)
                     .toList();
 
@@ -108,6 +145,7 @@ public class OrderItemService {
         }
 
         throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN, "You cannot view this order");
+                HttpStatus.FORBIDDEN,
+                "You cannot view this order");
     }
 }
