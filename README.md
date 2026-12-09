@@ -108,6 +108,44 @@ Use object references in entities and IDs in API payloads. For example, `OrderIt
 4. Mirror production packages under `src/test/java/com/RedStack/Bazaar/`. Examples include `services/ProductServiceTest.java` and `scanner/BarcodeSequenceDecoderTest.java`.
 5. Share a team update when you start work, change a shared type or field, or open a PR for review.
 
+
+## Concurrent Checkout - F10 (Bonus)
+
+Concurrent checkout is protected through optimistic locking
+using the Product version field.
+
+OrderConcurrencyIntegrationTest verifies:
+
+- Concurrent purchases of the last available unit.
+- One successful checkout and one conflict response.
+- Correct product stock and version updates.
+- No duplicate orders, order items or invoices.
+- Correct invoice file generation.
+- Rejection of checkout when stock is unavailable.
+
+The concurrent scenario is repeated five times.
+
+## Demo Data Seeding
+
+DemoDataSeeder supports demonstration data for:
+
+- User accounts.
+- Vendor profiles.
+- Products.
+- Orders and invoices.
+- Inventory delivery scans.
+
+Demo inventory scans are created through ScanService
+when the scan history is empty.
+
+Enable demo seeding only in an isolated database using:
+
+DEMO_ENABLED=true
+
+Provide DEMO_PASSWORD through local environment configuration.
+
+Final startup and repeat-seeding behavior must be verified.
+
 # Contribution Guidelines — Team Invictus
 
 All commands below are for **Windows PowerShell / IntelliJ IDEA Terminal**.
