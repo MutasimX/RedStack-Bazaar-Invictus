@@ -38,3 +38,5 @@ build/
 
 # Generated invoice files
 /invoices/
+# Local application logs
+/logs/

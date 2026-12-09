@@ -5,11 +5,9 @@ import com.RedStack.Bazaar.dto.OrderResponse;
 import com.RedStack.Bazaar.dto.OrderStatusRequest;
 import com.RedStack.Bazaar.services.OrderService;
 import jakarta.validation.Valid;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,7 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -60,11 +57,5 @@ public class OrderController {
             @PathVariable UUID orderId,
             @Valid @RequestBody OrderStatusRequest request) {
         return ResponseEntity.ok(orders.updateStatus(orderId, request.status()));
-    }
-
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    public ResponseEntity<Map<String, String>> handleStockConflict() {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("message", "Stock changed during this request. Try again."));
     }
 }
