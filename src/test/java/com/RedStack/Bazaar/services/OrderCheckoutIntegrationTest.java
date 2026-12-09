@@ -44,7 +44,8 @@ import static org.mockito.Mockito.when;
         "springdoc.api-docs.path=/v3/api-docs",
         "springdoc.swagger-ui.path=/docs",
         "app.admin.email=order-test-admin@example.test",
-        "app.admin.password=test-only-password"
+        "app.admin.password=test-only-password",
+        "app.demo.enabled=false"
 })
 class OrderCheckoutIntegrationTest {
 

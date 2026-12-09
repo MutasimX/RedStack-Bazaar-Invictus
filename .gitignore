@@ -35,5 +35,8 @@ build/
 /.env
 **/.env
 /env
+
+# Generated invoice files
+/invoices/
 # Local application logs
 /logs/
