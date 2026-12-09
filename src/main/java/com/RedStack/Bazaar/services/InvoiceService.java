@@ -49,10 +49,20 @@ public class InvoiceService {
         this.categoryRules = categoryRules;
     }
 
-    // Continue numbering after a restart instead of starting from 1 again
+    // Continue numbering after a restart from the highest number already saved.
+    // count() was not safe: a rolled-back checkout leaves a gap (1, 2, 4), so after
+    // a restart count() = 3 and the next number (4) would already exist.
     @PostConstruct
     void initCounter() {
-        INVOICE_COUNTER.set(invoices.count());
+        long highest = invoices.findHighestInvoiceNumber()
+                .map(InvoiceService::counterPartOf)
+                .orElse(0L);
+        INVOICE_COUNTER.set(highest);
+    }
+
+    // "INV-2026-000004" -> 4
+    static long counterPartOf(String invoiceNumber) {
+        return Long.parseLong(invoiceNumber.substring(invoiceNumber.lastIndexOf('-') + 1));
     }
 
     @Transactional
