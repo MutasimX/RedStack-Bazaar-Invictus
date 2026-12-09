@@ -1,0 +1,1783 @@
+{
+  "info": {
+    "name": "Invictus API permissions",
+    "description": "Run numbered folders individually. See docs/api.md for fixtures and blocked checks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Public and route smoke",
+      "description": "Run this folder first. All requests are read-only.",
+      "item": [
+        {
+          "name": "Swagger UI",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/docs",
+            "description": "Allowed: Public. Expected: HTTP 200 as anonymous."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI routes and Basic scheme",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/v3/api-docs",
+            "description": "Allowed: Public. Expected: HTTP 200 as anonymous."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Swagger advertises the routes in this workflow', () => {",
+                  "        const spec = pm.response.json();",
+                  "        pm.expect(spec.components.securitySchemes.basicAuth.scheme).to.eql('basic');",
+                  "        const routes = [",
+                  "            ['/api/auth/register', 'post'], ['/api/me', 'get'], ['/api/products', 'get'],",
+                  "            ['/api/scanner/decode', 'get'], ['/api/admin/vendors/{vendorId}/status', 'patch'],",
+                  "            ['/api/admin/users/{userId}/role', 'patch'], ['/api/orders', 'post'],",
+                  "            ['/api/orders/{orderId}/items', 'get'], ['/api/orders/{orderId}/status', 'patch'],",
+                  "            ['/api/invoices/{id}/download', 'get']",
+                  "        ];",
+                  "        for (const [path, verb] of routes) pm.expect(spec.paths[path], path).to.have.property(verb);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public catalog",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/products?page=0&size=5&sort=price,asc",
+            "description": "Allowed: Public. Expected: HTTP 200 as anonymous."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Catalog page', () => pm.expect(pm.response.json().content).to.be.an('array'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public decoder",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/scanner/decode?input=abbcc",
+            "description": "Allowed: Public. Expected: HTTP 200 as anonymous."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Decoded boxes', () => pm.expect(pm.response.json()).to.eql([2, 6]));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anonymous profile rejected",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/me",
+            "description": "Allowed: Authenticated. Expected: HTTP 401 as anonymous."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(401);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Basic challenge', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.match(/^Basic/));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed product identifier",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/products/not-a-uuid",
+            "description": "Allowed: Public. Expected: HTTP 400 as anonymous."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(400);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing product",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/products/{{missingId}}",
+            "description": "Allowed: Public. Expected: HTTP 404 as anonymous."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "if (pm.response.code === 404) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(404);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin profile",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/me",
+            "description": "Allowed: Authenticated. Expected: HTTP 200 as admin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Profile role and exposed fields', () => {",
+                  "        const profile = pm.response.json();",
+                  "        pm.expect(profile.role).to.eql('ADMIN');",
+                  "        pm.expect(profile).not.to.have.property('passwordHash');",
+                  "        pm.expect(profile).not.to.have.property('password');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Role identities",
+      "description": "Read-only. Fill the local credentials for each role.",
+      "item": [
+        {
+          "name": "CUSTOMER profile",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{customerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{customerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/me",
+            "description": "Allowed: Authenticated. Expected: HTTP 200 as customer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Own profile and safe fields', () => {",
+                  "        const profile = pm.response.json();",
+                  "        pm.expect(profile.role).to.eql('CUSTOMER');",
+                  "        pm.expect(profile.email.toLowerCase()).to.eql(pm.environment.get('customerEmail').toLowerCase());",
+                  "        pm.expect(profile).not.to.have.property('passwordHash');",
+                  "        pm.expect(profile).not.to.have.property('password');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VENDOR profile",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{vendorEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{vendorPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/me",
+            "description": "Allowed: Authenticated. Expected: HTTP 200 as vendor."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Own profile and safe fields', () => {",
+                  "        const profile = pm.response.json();",
+                  "        pm.expect(profile.role).to.eql('VENDOR');",
+                  "        pm.expect(profile.email.toLowerCase()).to.eql(pm.environment.get('vendorEmail').toLowerCase());",
+                  "        pm.expect(profile).not.to.have.property('passwordHash');",
+                  "        pm.expect(profile).not.to.have.property('password');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "STAFF profile",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{staffEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{staffPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/me",
+            "description": "Allowed: Authenticated. Expected: HTTP 200 as staff."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Own profile and safe fields', () => {",
+                  "        const profile = pm.response.json();",
+                  "        pm.expect(profile.role).to.eql('STAFF');",
+                  "        pm.expect(profile.email.toLowerCase()).to.eql(pm.environment.get('staffEmail').toLowerCase());",
+                  "        pm.expect(profile).not.to.have.property('passwordHash');",
+                  "        pm.expect(profile).not.to.have.property('password');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADMIN profile",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/me",
+            "description": "Allowed: Authenticated. Expected: HTTP 200 as admin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Own profile and safe fields', () => {",
+                  "        const profile = pm.response.json();",
+                  "        pm.expect(profile.role).to.eql('ADMIN');",
+                  "        pm.expect(profile.email.toLowerCase()).to.eql(pm.environment.get('adminEmail').toLowerCase());",
+                  "        pm.expect(profile).not.to.have.property('passwordHash');",
+                  "        pm.expect(profile).not.to.have.property('password');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong admin password",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminWrongEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminWrongPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/me",
+            "description": "Allowed: Authenticated. Expected: HTTP 401 as adminWrong."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('adminWrongEmail', pm.environment.get('adminEmail'));",
+                  "pm.variables.set('adminWrongPassword', 'wrong-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(401);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Registration and vendor lifecycle",
+      "description": "Writes to the local demo database. Creates disposable accounts. Run in order.",
+      "item": [
+        {
+          "name": "Register a disposable customer",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Allowed: Public, CUSTOMER or VENDOR registration. Expected: HTTP 201 as anonymous.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Test\",\n  \"email\": \"{{registeredCustomerEmail}}\",\n  \"password\": \"{{registrationPassword}}\",\n  \"role\": \"CUSTOMER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('registeredCustomerEmail', pm.variables.replaceIn('customer-{{$guid}}@example.test'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.test('Created customer without credentials in response', () => {",
+                  "        const user = pm.response.json();",
+                  "        pm.expect(user.role).to.eql('CUSTOMER');",
+                  "        pm.expect(user).not.to.have.property('password');",
+                  "        pm.expect(user).not.to.have.property('passwordHash');",
+                  "        pm.environment.set('registeredCustomerId', user.id);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject duplicate email",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Allowed: Public, CUSTOMER or VENDOR registration. Expected: HTTP 409 as anonymous.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Test\",\n  \"email\": \"{{registeredCustomerEmail}}\",\n  \"password\": \"{{registrationPassword}}\",\n  \"role\": \"CUSTOMER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "if (pm.response.code === 409) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(409);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject ADMIN self-registration",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Allowed: Public, CUSTOMER or VENDOR registration. Expected: HTTP 400 as anonymous.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Test\",\n  \"email\": \"{{registeredCustomerEmail}}\",\n  \"password\": \"{{registrationPassword}}\",\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(400);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject STAFF self-registration",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Allowed: Public, CUSTOMER or VENDOR registration. Expected: HTTP 400 as anonymous.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Test\",\n  \"email\": \"{{registeredCustomerEmail}}\",\n  \"password\": \"{{registrationPassword}}\",\n  \"role\": \"STAFF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(400);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer cannot change account role",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{customerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{customerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/users/{{registeredCustomerId}}/role",
+            "description": "Allowed: ADMIN. Expected: HTTP 403 as customer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"STAFF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(403);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin changes disposable customer to staff",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/users/{{registeredCustomerId}}/role",
+            "description": "Allowed: ADMIN. Expected: HTTP 200 as admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"STAFF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Role updated', () => pm.expect(pm.response.json().role).to.eql('STAFF'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register a disposable vendor",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Allowed: Public, CUSTOMER or VENDOR registration. Expected: HTTP 201 as anonymous.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Test\",\n  \"email\": \"{{registeredVendorEmail}}\",\n  \"password\": \"{{registrationPassword}}\",\n  \"role\": \"VENDOR\",\n  \"shopName\": \"Postman disposable shop\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('registeredVendorEmail', pm.variables.replaceIn('vendor-{{$guid}}@example.test'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.test('Created vendor without password hash', () => {",
+                  "        const user = pm.response.json();",
+                  "        pm.expect(user.role).to.eql('VENDOR');",
+                  "        pm.expect(user).not.to.have.property('passwordHash');",
+                  "        pm.environment.set('registeredVendorUserId', user.id);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin promotes disposable account to vendor",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/users/{{registeredCustomerId}}/role",
+            "description": "Allowed: ADMIN. Expected: HTTP 200 as admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"VENDOR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Role updated', () => pm.expect(pm.response.json().role).to.eql('VENDOR'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promoted vendor creates a pending shop",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{registeredCustomerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{registeredCustomerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/vendors",
+            "description": "Allowed: VENDOR. Expected: HTTP 201 as registeredCustomer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopName\": \"Postman promotion shop\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('registeredCustomerPassword', pm.environment.get('registrationPassword'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.test('Pending shop and owner', () => {",
+                  "        const shop = pm.response.json();",
+                  "        pm.expect(shop.status).to.eql('PENDING');",
+                  "        pm.expect(shop.ownerId).to.eql(pm.environment.get('registeredCustomerId'));",
+                  "        pm.environment.set('vendorId', shop.id);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendor cannot approve another shop",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{registeredVendorEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{registeredVendorPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/vendors/{{vendorId}}/status",
+            "description": "Allowed: ADMIN. Expected: HTTP 403 as registeredVendor.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('registeredVendorPassword', pm.environment.get('registrationPassword'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(403);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin sets disposable shop APPROVED",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/vendors/{{vendorId}}/status",
+            "description": "Allowed: ADMIN. Expected: HTTP 200 as admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Shop status persisted', () => pm.expect(pm.response.json().status).to.eql('APPROVED'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin sets disposable shop BLOCKED",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/vendors/{{vendorId}}/status",
+            "description": "Allowed: ADMIN. Expected: HTTP 200 as admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"BLOCKED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Shop status persisted', () => pm.expect(pm.response.json().status).to.eql('BLOCKED'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Checkout, invoice and order status",
+      "description": "Writes an order and invoice before cancelling. Use a disposable Oracle demo database. Run in order.",
+      "item": [
+        {
+          "name": "Primary seeded product",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/products/{{productId}}",
+            "description": "Allowed: Public. Expected: HTTP 200 as anonymous."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Product seeded', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('productId')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Checkout two vendor lines",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{customerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{customerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Allowed: CUSTOMER, ADMIN. Expected: HTTP 201 as customer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    },\n    {\n      \"productId\": \"{{otherProductId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.test('Capture order and invoice', () => {",
+                  "        const order = pm.response.json();",
+                  "        pm.expect(order.status).to.eql('PLACED');",
+                  "        pm.expect(order.items).to.have.lengthOf(2);",
+                  "        pm.expect(order.invoiceId).to.be.a('string');",
+                  "        pm.environment.set('orderId', order.id);",
+                  "        pm.environment.set('invoiceId', order.invoiceId);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Insufficient stock conflict",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{customerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{customerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Allowed: CUSTOMER, ADMIN. Expected: HTTP 409 as customer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 2147483647\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "if (pm.response.code === 409) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(409);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer reads own order",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{customerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{customerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}",
+            "description": "Allowed: Owner CUSTOMER, matching VENDOR, ADMIN. Expected: HTTP 200 as customer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Own order', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('orderId')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Foreign customer order rejected",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{otherCustomerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{otherCustomerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}",
+            "description": "Allowed: Owner CUSTOMER, matching VENDOR, ADMIN. Expected: HTTP 403 as otherCustomer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(403);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendor receives only own lines",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{vendorEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{vendorPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/items",
+            "description": "Allowed: Owner CUSTOMER, matching VENDOR, ADMIN. Expected: HTTP 200 as vendor."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Only the vendor product appears', () => {",
+                  "        pm.expect(pm.response.json().map(item => item.productId)).to.eql([pm.environment.get('productId')]);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff cannot list orders",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{staffEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{staffPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Allowed: CUSTOMER, VENDOR, ADMIN. Expected: HTTP 403 as staff."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(403);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer downloads invoice",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{customerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{customerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/invoices/{{invoiceId}}/download",
+            "description": "Allowed: Owner CUSTOMER, ADMIN. Expected: HTTP 200 as customer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Text invoice attachment', () => {",
+                  "        pm.expect(pm.response.headers.get('Content-Type')).to.match(/^text\\/plain/);",
+                  "        pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment/);",
+                  "        pm.expect(pm.response.text()).to.match(/INV-/);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Foreign customer invoice rejected",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{otherCustomerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{otherCustomerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/invoices/{{invoiceId}}/download",
+            "description": "Allowed: Owner CUSTOMER, ADMIN. Expected: HTTP 403 as otherCustomer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(403);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin reads the invoice",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/invoices/{{invoiceId}}",
+            "description": "Allowed: Owner CUSTOMER, ADMIN. Expected: HTTP 200 as admin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer cannot mark order paid",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{customerEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{customerPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "description": "Allowed: STAFF, ADMIN. Expected: HTTP 403 as customer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PAID\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(403);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff sets order PAID",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{staffEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{staffPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "description": "Allowed: STAFF, ADMIN. Expected: HTTP 200 as staff.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PAID\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Order status', () => pm.expect(pm.response.json().status).to.eql('PAID'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff sets order CANCELLED",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{staffEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{staffPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "description": "Allowed: STAFF, ADMIN. Expected: HTTP 200 as staff.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Order status', () => pm.expect(pm.response.json().status).to.eql('CANCELLED'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cannot cancel twice",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{staffEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{staffPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "description": "Allowed: STAFF, ADMIN. Expected: HTTP 400 as staff.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Standard error without a trace', () => {",
+                  "        const error = pm.response.json(); pm.expect(error.status).to.eql(400);",
+                  "        pm.expect(error).to.have.all.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Product writes — pending #93",
+      "description": "Blocked on #93. Product write routes still throw during owner resolution. Verify cross-vendor edits, pending/blocked vendors and approved writes after #93 lands.",
+      "item": []
+    },
+    {
+      "name": "06 Inventory history — pending #102",
+      "description": "Routes are not merged. Keep the destructive admin DELETE /api/inventory/scans outside the normal collection run and use a disposable database.",
+      "item": []
+    },
+    {
+      "name": "07 Admin reports — pending #99",
+      "description": "Report routes are not merged. See docs/api.md for expected paths and permission checks.",
+      "item": []
+    }
+  ]
+}
