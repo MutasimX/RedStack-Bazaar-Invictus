@@ -104,6 +104,7 @@ final class OrderApiTestSupport {
 
         if (body != null) {
             builder.header("Content-Type", "application/json");
+
             builder.method(
                     method,
                     HttpRequest.BodyPublishers.ofString(body));
