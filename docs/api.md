@@ -12,6 +12,37 @@ Import the [Postman collection](../postman/Invictus.postman_collection.json) and
 
 The folder descriptions identify writes. The collection has no executable scan-history clearing request. Do not export an environment after filling in credentials.
 
+
+## Barcode decoding
+
+`GET /api/scanner/decode?input=...` is a public endpoint that decodes a barcode sequence and returns a JSON array of reading values.
+
+If the sequence ends before a box supplies all of its declared readings, the decoder returns the sum of the readings received for that incomplete box.
+
+**Example — incomplete box**
+
+Request:
+
+`GET /api/scanner/decode?input=cb`
+
+The sequence `cb` declares three readings (`c`), supplies one reading worth two (`b`), and then ends.
+
+Response:
+
+HTTP `200 OK`
+
+```json
+[2]
+```
+
+This behavior is different from:
+
+- **Empty input:** Returns HTTP `200` with an empty array `[]`.
+- **Invalid characters:** Returns HTTP `400`.
+
+
+
+
 ## Permission matrix
 
 These are the outcomes asserted by the collection. The approved-vendor requirement for product writes is tracked separately below.
