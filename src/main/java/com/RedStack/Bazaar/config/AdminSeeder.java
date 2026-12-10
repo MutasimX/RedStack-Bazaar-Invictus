@@ -33,7 +33,7 @@ public class AdminSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         if (adminEmail.isBlank() || adminPassword.isBlank()) {
-            throw new IllegalStateException("ADMIN_EMAIL and ADMIN_PASSWORD must be set in ..env");
+            throw new IllegalStateException("ADMIN_EMAIL and ADMIN_PASSWORD must be set in ...env");
         }
 
         if (users.findByEmailIgnoreCase(adminEmail).isPresent()) {

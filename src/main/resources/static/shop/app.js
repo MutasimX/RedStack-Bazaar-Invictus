@@ -1188,7 +1188,7 @@
         const refresh = async () => { catalog = await loadCatalog(true); drawList(); };
 
         const startEdit = (p) => {
-            editHolder.replaceChildren(panel({ icon: '✏️', title: `Edit "${p.name}"`, endpoint: 'PUT /api/products/{id}', span: 'span-all' },
+            editHolder.replaceChildren(panel({ icon: '✏️', title: `Edit "${p.name}"`, span: 'span-all' },
                 productForm(p, async (saved) => { editHolder.replaceChildren(); if (saved) await refresh(); })));
             editHolder.scrollIntoView({ behavior: 'smooth', block: 'start' });
         };
@@ -1217,7 +1217,7 @@
 
         view.replaceChildren(view.firstChild,
             el('div', { class: 'dash-grid' },
-                panel({ icon: '➕', title: 'Add a product', sub: hasRole('ADMIN') ? 'Pick the approved shop that will own it.' : 'It is listed under your approved shop.', endpoint: 'POST /api/products' },
+                panel({ icon: '➕', title: 'Add a product', sub: hasRole('ADMIN') ? 'Pick the approved shop that will own it.' : 'It is listed under your approved shop.' },
                     productForm(null, () => refresh())),
                 panel({ icon: '💡', title: 'Tips' },
                     el('ul', { class: 'fine' },
@@ -1232,7 +1232,7 @@
                     sub: isVendor
                         ? (myShop ? `Shop status: ${label(myShop.status)}` : 'Only your own shop\u2019s products are shown here.')
                         : `${catalog.length} products in the catalog`,
-                    endpoint: 'PUT · DELETE /api/products/{id}', span: 'span-all',
+                    span: 'span-all',
                 },
                 isVendor ? null : el('div', { class: 'form-actions' }, field('Shop', shopFilter)),
                 listHolder)));

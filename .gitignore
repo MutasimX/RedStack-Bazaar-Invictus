@@ -35,7 +35,7 @@ build/
 /.env
 **/.env
 /.env
-/env
+/.env
 
 # Generated invoice files
 /invoices/

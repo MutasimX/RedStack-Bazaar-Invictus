@@ -77,7 +77,7 @@ public class DemoDataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         if (demoPassword.isBlank()) {
-            throw new IllegalStateException("DEMO_PASSWORD must be set in .env");
+            throw new IllegalStateException("DEMO_PASSWORD must be set in ..env");
         }
 
         // 1. Users: one per role (ADMIN comes from AdminSeeder)
