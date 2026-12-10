@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -35,6 +36,13 @@ public class VendorProfileController {
     @PreAuthorize("hasRole('VENDOR')")
     public ResponseEntity<VendorProfileResponse> myShop(Principal principal) {
         return ResponseEntity.ok(vendors.getMyShop(principal.getName()));
+    }
+
+    // All shops, including new pending ones, for the admin's approval list
+    @GetMapping("/api/admin/vendors")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<VendorProfileResponse>> listShops() {
+        return ResponseEntity.ok(vendors.listShops());
     }
 
     @PatchMapping("/api/admin/vendors/{vendorId}/status")

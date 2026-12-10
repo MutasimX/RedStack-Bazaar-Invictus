@@ -153,6 +153,26 @@ class SecurityIntegrationTest {
     }
 
     @Test
+    void onlyAdminCanListShopsIncludingPendingOnes() throws Exception {
+        String email = newEmail();
+        assertEquals(201, register(email, Roles.VENDOR).statusCode());
+        UUID ownerId = users.findByEmailIgnoreCase(email).orElseThrow().getId();
+        var shop = vendors.findByOwner_Id(ownerId).orElseThrow();
+
+        assertEquals(401, request("GET", "/api/admin/vendors", null, null).statusCode());
+        for (Roles role : List.of(Roles.CUSTOMER, Roles.VENDOR, Roles.STAFF)) {
+            AppUser caller = saveUser(role, true);
+            assertEquals(403, request("GET", "/api/admin/vendors", null, basic(caller.getEmail(), PASSWORD)).statusCode(),
+                    role.name());
+        }
+
+        var response = request("GET", "/api/admin/vendors", null, basic(ADMIN_EMAIL, PASSWORD));
+        assertEquals(200, response.statusCode());
+        List<String> ids = JsonPath.parse(response.body()).read("$[*].id", List.class);
+        assertTrue(ids.contains(shop.getId().toString()));
+    }
+
+    @Test
     void vendorCanReadOnlyTheirOwnShop() throws Exception {
         String email = newEmail();
         assertEquals(201, register(email, Roles.VENDOR).statusCode());
