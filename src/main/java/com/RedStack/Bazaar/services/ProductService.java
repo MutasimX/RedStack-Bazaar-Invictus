@@ -165,8 +165,7 @@ public class ProductService {
     public void deleteProduct(UUID id, AppUser actor) {
         Product product = findProductOrThrow(id);
         authorizeWrite(product, actor);
-        // Remove scans and order lines that point at the product first,
-        // otherwise the database refuses the delete (foreign keys)
+        // Reject products with orders or inventory scans before deleting them.
         dependencyCleaner.removeDependents(product);
         productRepository.delete(product);
     }
