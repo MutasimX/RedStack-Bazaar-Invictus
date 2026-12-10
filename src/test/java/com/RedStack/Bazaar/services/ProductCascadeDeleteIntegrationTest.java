@@ -5,6 +5,7 @@ import com.RedStack.Bazaar.dto.OrderRequest;
 import com.RedStack.Bazaar.dto.OrderResponse;
 import com.RedStack.Bazaar.enums.Category;
 import com.RedStack.Bazaar.enums.Roles;
+import com.RedStack.Bazaar.enums.VendorStatus;
 import com.RedStack.Bazaar.models.AppUser;
 import com.RedStack.Bazaar.models.Invoice;
 import com.RedStack.Bazaar.models.Product;
@@ -20,22 +21,31 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// A product that was ordered can't be deleted (409). A product with no orders is deleted together with its scans.
+// Products with orders or inventory scans can't be deleted; products without either can be removed.
+@AutoConfigureMockMvc
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:bazaar_product_cascade_tests;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
@@ -60,6 +70,8 @@ class ProductCascadeDeleteIntegrationTest {
     @Autowired InvoiceRepository invoiceRows;
     @Autowired ScanRecordRepository scanRows;
     @Autowired TransactionTemplate tx;
+    @Autowired MockMvc mockMvc;
+    @Autowired PasswordEncoder passwordEncoder;
 
     @MockitoBean InvoiceFileWriter fileWriter;
 
@@ -104,14 +116,44 @@ class ProductCascadeDeleteIntegrationTest {
     }
 
     @Test
-    void deleteProduct_withoutOrders_deletesProductAndItsScans() {
+    void deleteProduct_withInventoryScanHistory_vendorOwnerReturns409AndPreservesData() throws Exception {
         UUID scanId = newScan(doomed);
+        int stockBefore = doomed.getStock();
+        AppUser vendorOwner = doomed.getVendor().getOwner();
 
-        productService.deleteProduct(doomed.getId(), admin);
+        deleteRequest(doomed, vendorOwner).andExpect(status().isConflict());
+        Product remaining = products.findById(doomed.getId()).orElseThrow();
+        assertEquals(stockBefore, remaining.getStock());
+        assertTrue(scanRows.existsById(scanId));
+        assertTrue(products.existsById(kept.getId()));
+    }
+
+    @Test
+    void deleteProduct_withInventoryScanHistory_adminReturns409AndPreservesData() throws Exception {
+        UUID scanId = newScan(doomed);
+        int stockBefore = doomed.getStock();
+
+        deleteRequest(doomed, admin).andExpect(status().isConflict());
+        Product remaining = products.findById(doomed.getId()).orElseThrow();
+        assertEquals(stockBefore, remaining.getStock());
+        assertTrue(scanRows.existsById(scanId));
+        assertTrue(products.existsById(kept.getId()));
+    }
+
+    @Test
+    void deleteProduct_withoutOrdersOrScans_deletesProduct() throws Exception {
+        deleteRequest(doomed, admin).andExpect(status().isNoContent());
 
         assertFalse(products.existsById(doomed.getId()));
-        assertFalse(scanRows.existsById(scanId));
         assertTrue(products.existsById(kept.getId()));
+    }
+
+    private ResultActions deleteRequest(Product product, AppUser actor)
+            throws Exception {
+        String token = Base64.getEncoder().encodeToString(
+                (actor.getEmail() + ":test-fixture").getBytes(StandardCharsets.UTF_8));
+        return mockMvc.perform(delete("/api/products/" + product.getId())
+                .header("Authorization", "Basic " + token));
     }
 
     private UUID newScan(Product product) {
@@ -126,12 +168,14 @@ class ProductCascadeDeleteIntegrationTest {
     }
 
     private AppUser newUser(Roles role) {
-        return users.saveAndFlush(
-                new AppUser(UUID.randomUUID() + "@example.test", "test-fixture", role, true));
+        return users.saveAndFlush(new AppUser(
+                UUID.randomUUID() + "@example.test", passwordEncoder.encode("test-fixture"), role, true));
     }
 
     private Product newProduct(AppUser owner, String name, String price, int stock) {
-        VendorProfile vendor = vendors.saveAndFlush(new VendorProfile(name + " Shop", owner));
+        VendorProfile vendor = new VendorProfile(name + " Shop", owner);
+        vendor.setStatus(VendorStatus.APPROVED);
+        vendor = vendors.saveAndFlush(vendor);
         Product product = new Product();
         product.setName(name);
         product.setPrice(new BigDecimal(price));

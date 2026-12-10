@@ -3,8 +3,6 @@ package com.RedStack.Bazaar.services;
 import com.RedStack.Bazaar.models.Product;
 import com.RedStack.Bazaar.repositories.OrderItemRepository;
 import com.RedStack.Bazaar.repositories.ScanRecordRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,13 +15,11 @@ import java.util.UUID;
  * <ul>
  *     <li>A product that appears in any order can't be deleted (409), so orders,
  *     invoices and reports are never changed after a sale.</li>
- *     <li>Otherwise its stock scans are deleted, so the product itself can be deleted.</li>
+ *     <li>A product with inventory scan history can't be deleted (409), preserving its stock history.</li>
  * </ul>
  */
 @Component
 public class ProductDependencyCleaner {
-
-    private static final Logger log = LoggerFactory.getLogger(ProductDependencyCleaner.class);
 
     private final ScanRecordRepository scans;
     private final OrderItemRepository orderItems;
@@ -43,7 +39,9 @@ public class ProductDependencyCleaner {
                     "This product has orders and can't be deleted");
         }
 
-        int removedScans = scans.deleteByProductId(productId);
-        log.info("Deleting product {}: removed {} scan(s)", productId, removedScans);
+        if (scans.existsByProduct_Id(productId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This product has inventory scan history and cannot be deleted");
+        }
     }
 }
