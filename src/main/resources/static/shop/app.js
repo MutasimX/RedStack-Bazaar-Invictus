@@ -142,7 +142,7 @@
         return wrap;
     }
 
-    // Shows a short busy label on a button and restores it afterwards.
+    // Shows a short busy label on a button and restores it Afterward.
     function setBusy(button, busy, busyText) {
         if (!button) return;
         if (busy) {
@@ -982,15 +982,15 @@
         view.replaceChildren(
             dashHero('My account', u.fullName || u.email, `${label(u.role)} account · ${u.email}`),
             el('div', { class: 'dash-grid' },
-                panel({ icon: '👤', title: 'Profile', endpoint: 'GET /api/me' },
+                panel({ icon: '👤', title: 'Profile'},
                     kv([['Name', u.fullName || '—'], ['Email', u.email], ['Role', label(u.role)],
                         ['Sign-in', label(u.provider || 'LOCAL')], ['Active', u.enabled === false ? 'No' : 'Yes'],
                         ['Member since', shortDate(u.createdAt)], ['Account ID', copyChip(u.id)]]),
                     el('p', { class: 'fine' }, 'An admin needs your account ID to change your role.')),
                 u.role === 'VENDOR'
                     ? panel(state.myShop
-                        ? { icon: '🏪', title: 'My shop', sub: 'Your products are managed on the Sell tab.', endpoint: 'GET /api/vendors/me' }
-                        : { icon: '🏪', title: 'Open a shop', sub: 'Vendors who signed up without a shop, or were made vendors by an admin, can create one here.', endpoint: 'POST /api/vendors' },
+                        ? { icon: '🏪', title: 'My shop', sub: 'Your products are managed on the Sell tab.'}
+                        : { icon: '🏪', title: 'Open a shop', sub: 'Vendors who signed up without a shop, or were made vendors by an admin, can create one here.'},
                         state.myShop ? resultBox('ok', kv([['Shop', state.myShop.shopName], ['Status', label(state.myShop.status)], ['Shop ID', copyChip(state.myShop.id)]])) : shopForm,
                         shopResult)
                     : panel({ icon: '🧭', title: 'What you can do' },
@@ -1278,8 +1278,8 @@
         view.replaceChildren(
             dashHero('Barcode scanner', 'Decode a delivery', 'Each sequence encodes boxes: the first reading says how many readings follow. a=1 … y=25, z adds 26 and continues, _ is 0.'),
             el('div', { class: 'dash-grid' },
-                panel({ icon: '🔎', title: 'Quick decode', sub: 'Public. Lowercase letters and underscores only.', endpoint: 'GET /api/scanner/decode' }, quick),
-                panel({ icon: '🧪', title: 'Decode as a scan', sub: 'Signed-in users. Checks a sequence against a product without changing stock.', endpoint: 'POST /api/scanner/decode' }, scanForm)));
+                panel({ icon: '🔎', title: 'Quick decode', sub: 'Public. Lowercase letters and underscores only.' }, quick),
+                panel({ icon: '🧪', title: 'Decode as a scan', sub: 'Signed-in users. Checks a sequence against a product without changing stock.'}, scanForm)));
         try {
             const catalog = await loadCatalog();
             prod2.replaceChildren(...productOptions(catalog).map(([v, t]) => el('option', { value: v }, t)));
@@ -1366,7 +1366,7 @@
                         drawHistory(); openScan(id);
                     },
                 }, field('Correct the sequence (admin)', fix), el('div', { class: 'form-actions' }, el('button', { type: 'submit', class: 'small' }, 'Save correction'), el('span', { class: 'endpoint' }, 'PATCH /api/inventory/scans/{id}'))) : null;
-                detailHolder.replaceChildren(panel({ icon: '🧾', title: 'Scan details', endpoint: 'GET /api/inventory/scans/{id}', span: 'span-all' },
+                detailHolder.replaceChildren(panel({ icon: '🧾', title: 'Scan details'},
                     kv([['Scan ID', copyChip(s.id)], ['When', formatDate(s.timestamp)], ['Product', s.productName], ['Input', el('span', { class: 'mono' }, s.input)],
                         ['Boxes', s.output], ['Scanned by', s.scannedBy], ['Source IP', s.sourceIp || '—']]),
                     correct,
@@ -1396,10 +1396,10 @@
 
         view.replaceChildren(view.firstChild,
             el('div', { class: 'dash-grid' },
-                panel({ icon: '📦', title: 'Receive a delivery', sub: 'Decodes the barcode and adds the units to stock.', endpoint: 'POST /api/inventory/scans' }, receive),
-                panel({ icon: '🚚', title: 'Update an order', sub: 'Paste the order ID from the customer or the orders list.', endpoint: 'PATCH /api/orders/{id}/status' }, statusForm),
+                panel({ icon: '📦', title: 'Receive a delivery', sub: 'Decodes the barcode and adds the units to stock.'}, receive),
+                panel({ icon: '🚚', title: 'Update an order', sub: 'Paste the order ID from the customer or the orders list.'}, statusForm),
                 el('div', { class: 'span-all' }, detailHolder),
-                panel({ icon: '🕘', title: 'Scan history', sub: 'Click a scan to see its details.', endpoint: 'GET /api/inventory/scans', span: 'span-all' },
+                panel({ icon: '🕘', title: 'Scan history', sub: 'Click a scan to see its details.' },
                     clearAll ? el('div', { class: 'form-actions' }, clearAll, el('span', { class: 'endpoint' }, 'DELETE /api/inventory/scans')) : null,
                     historyHolder)));
         drawHistory();
@@ -1481,19 +1481,19 @@
                 el('div', { class: 'stat' }, el('small', {}, 'Selling shops'), el('b', {}, String(byVendor.length))),
                 el('div', { class: 'stat' }, el('small', {}, 'Low-stock items'), el('b', {}, String(low.length)))),
             el('div', { class: 'dash-grid' },
-                panel({ icon: '🏆', title: 'Top 5 products', endpoint: 'GET /api/admin/reports/top-products' },
+                panel({ icon: '🏆', title: 'Top 5 products' },
                     bars(top, (r) => r.name, (r) => r.quantitySold, (v) => `${v} sold`)),
-                panel({ icon: '⚠️', title: 'Low stock', sub: 'Fewer than 5 units left.', endpoint: 'GET /api/admin/reports/low-stock' },
+                panel({ icon: '⚠️', title: 'Low stock', sub: 'Fewer than 5 units left.' },
                     low.length ? el('table', { class: 'data' }, el('tbody', {}, low.map((r) => el('tr', {},
                         el('td', {}, productCell(state.products.get(r.productId) || { name: r.name })),
                         el('td', { class: 'num' }, el('span', { class: `badge ${r.stock < 1 ? 'out' : 'low'}` }, `${r.stock} left`))))))
                         : el('p', { class: 'empty-mini' }, 'Everything is well stocked. 🎉')),
-                panel({ icon: '🏪', title: 'Revenue by vendor', endpoint: 'GET /api/admin/reports/revenue-by-vendor' },
+                panel({ icon: '🏪', title: 'Revenue by vendor' },
                     bars(byVendor, (r) => r.shopName, (r) => r.revenue, (v) => money(v))),
-                panel({ icon: '🗂️', title: 'Revenue by category', endpoint: 'GET /api/admin/reports/revenue-by-category' },
+                panel({ icon: '🗂️', title: 'Revenue by category' },
                     bars(byCategory, (r) => `${icon(r.category)} ${label(r.category)}`, (r) => r.revenue, (v) => money(v))),
-                panel({ icon: '👥', title: 'Change a user’s role', endpoint: 'PATCH /api/admin/users/{id}/role' }, roleForm),
-                panel({ icon: '✅', title: 'Approve or block a vendor', endpoint: 'PATCH /api/admin/vendors/{id}/status' }, vendorForm)));
+                panel({ icon: '👥', title: 'Change a user’s role'}, roleForm),
+                panel({ icon: '✅', title: 'Approve or block a vendor'}, vendorForm)));
     }
 
     // ---------- start ----------
