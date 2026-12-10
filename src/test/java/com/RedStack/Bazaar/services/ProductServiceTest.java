@@ -58,7 +58,7 @@ class ProductServiceTest {
     void setUp() {
         service = new ProductService(repo,
                 Map.<Category, CategoryRule>of(Category.TOYS, new ToysRule()),
-                vendorService, vendorRepo, rates);
+                vendorService, vendorRepo, rates, mock(ProductDependencyCleaner.class));
         when(shop.getId()).thenReturn(shopId);
         when(shop.getOwner()).thenReturn(owner);
         when(shop.getShopName()).thenReturn("Shop");

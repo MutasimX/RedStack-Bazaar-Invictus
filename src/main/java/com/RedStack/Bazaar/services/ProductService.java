@@ -47,19 +47,22 @@ public class ProductService {
     private final VendorProfileService vendorProfileService;
     private final VendorProfileRepository vendorProfileRepository;
     private final ExchangeRateClient exchangeRateClient;
+    private final ProductDependencyCleaner dependencyCleaner;
 
     public ProductService(
             ProductRepository productRepository,
             Map<Category, CategoryRule> categoryRules,
             VendorProfileService vendorProfileService,
             VendorProfileRepository vendorProfileRepository,
-            ExchangeRateClient exchangeRateClient
+            ExchangeRateClient exchangeRateClient,
+            ProductDependencyCleaner dependencyCleaner
     ) {
         this.productRepository = productRepository;
         this.categoryRules = categoryRules;
         this.vendorProfileService = vendorProfileService;
         this.vendorProfileRepository = vendorProfileRepository;
         this.exchangeRateClient = exchangeRateClient;
+        this.dependencyCleaner = dependencyCleaner;
     }
 
 
@@ -162,6 +165,9 @@ public class ProductService {
     public void deleteProduct(UUID id, AppUser actor) {
         Product product = findProductOrThrow(id);
         authorizeWrite(product, actor);
+        // Remove scans and order lines that point at the product first,
+        // otherwise the database refuses the delete (foreign keys)
+        dependencyCleaner.removeDependents(product);
         productRepository.delete(product);
     }
 
