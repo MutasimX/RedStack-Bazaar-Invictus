@@ -1,25 +1,23 @@
 package com.RedStack.Bazaar.services;
 
-import com.RedStack.Bazaar.models.CustomerOrder;
-import com.RedStack.Bazaar.models.OrderItem;
 import com.RedStack.Bazaar.models.Product;
-import com.RedStack.Bazaar.repositories.CustomerOrderRepository;
-import com.RedStack.Bazaar.repositories.InvoiceRepository;
+import com.RedStack.Bazaar.repositories.OrderItemRepository;
 import com.RedStack.Bazaar.repositories.ScanRecordRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
 /**
- * Deletes the rows that reference a product so the product itself can be deleted.
+ * Prepares a product for deletion.
  * <ul>
- *     <li>Stock scans of the product are deleted.</li>
- *     <li>Order lines for the product are removed from their orders.</li>
- *     <li>An order left with no lines is deleted together with its invoice.
- *     Orders that still have other lines keep their invoice as it was issued.</li>
+ *     <li>A product that appears in any order can't be deleted (409), so orders,
+ *     invoices and reports are never changed after a sale.</li>
+ *     <li>Otherwise its stock scans are deleted, so the product itself can be deleted.</li>
  * </ul>
  */
 @Component
@@ -28,41 +26,24 @@ public class ProductDependencyCleaner {
     private static final Logger log = LoggerFactory.getLogger(ProductDependencyCleaner.class);
 
     private final ScanRecordRepository scans;
-    private final CustomerOrderRepository orders;
-    private final InvoiceRepository invoices;
+    private final OrderItemRepository orderItems;
 
-    public ProductDependencyCleaner(ScanRecordRepository scans,
-                                    CustomerOrderRepository orders,
-                                    InvoiceRepository invoices) {
+    public ProductDependencyCleaner(ScanRecordRepository scans, OrderItemRepository orderItems) {
         this.scans = scans;
-        this.orders = orders;
-        this.invoices = invoices;
+        this.orderItems = orderItems;
     }
 
     @Transactional
     public void removeDependents(Product product) {
         UUID productId = product.getId();
 
-        int removedScans = scans.deleteByProductId(productId);
-
-        int removedLines = 0;
-        int removedOrders = 0;
-        for (CustomerOrder order : orders.findContainingProduct(productId)) {
-            for (OrderItem item : order.getItems()) {
-                if (item.getProduct().getId().equals(productId)) {
-                    order.removeItem(item);
-                    removedLines++;
-                }
-            }
-            if (order.getItems().isEmpty()) {
-                invoices.findByOrder_Id(order.getId()).ifPresent(invoices::delete);
-                orders.delete(order);
-                removedOrders++;
-            }
+        // A sold product is part of orders and invoices, so it must not be deleted
+        if (orderItems.existsByProduct_Id(productId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This product has orders and can't be deleted");
         }
-        orders.flush();
 
-        log.info("Deleting product {}: removed {} scan(s), {} order line(s), {} empty order(s)",
-                productId, removedScans, removedLines, removedOrders);
+        int removedScans = scans.deleteByProductId(productId);
+        log.info("Deleting product {}: removed {} scan(s)", productId, removedScans);
     }
 }

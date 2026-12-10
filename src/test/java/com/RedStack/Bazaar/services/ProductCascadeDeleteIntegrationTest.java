@@ -20,8 +20,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
@@ -33,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-// Deleting a product also removes its scans and order lines, so the database foreign keys don't block it
+// A product that was ordered can't be deleted (409). A product with no orders is deleted together with its scans.
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:bazaar_product_cascade_tests;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
@@ -76,7 +78,7 @@ class ProductCascadeDeleteIntegrationTest {
     }
 
     @Test
-    void deleteProduct_withOrdersInvoicesAndScans_removesDependentsAndKeepsOtherLines() {
+    void deleteProduct_withOrders_returns409AndChangesNothing() {
         OrderResponse onlyDoomed = orders.placeOrder(customer.getEmail(),
                 new OrderRequest(List.of(new OrderItemRequest(doomed.getId(), 1))));
         OrderResponse mixed = orders.placeOrder(customer.getEmail(),
@@ -84,32 +86,31 @@ class ProductCascadeDeleteIntegrationTest {
                         new OrderItemRequest(doomed.getId(), 2),
                         new OrderItemRequest(kept.getId(), 1))));
         UUID scanId = newScan(doomed);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> productService.deleteProduct(doomed.getId(), admin));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+
+        // The product, its scan, both orders and both invoices are all still there
+        assertTrue(products.existsById(doomed.getId()));
+        assertTrue(scanRows.existsById(scanId));
+        assertTrue(orderRows.existsById(onlyDoomed.id()));
         assertTrue(invoiceRows.findByOrder_Id(onlyDoomed.id()).isPresent());
+        assertTrue(invoiceRows.findByOrder_Id(mixed.id()).isPresent());
+
+        // The mixed order still has both of its lines
+        tx.executeWithoutResult(status ->
+                assertEquals(2, orderRows.findById(mixed.id()).orElseThrow().getItems().size()));
+    }
+
+    @Test
+    void deleteProduct_withoutOrders_deletesProductAndItsScans() {
+        UUID scanId = newScan(doomed);
 
         productService.deleteProduct(doomed.getId(), admin);
 
         assertFalse(products.existsById(doomed.getId()));
         assertFalse(scanRows.existsById(scanId));
-
-        // The order that only had this product is gone, with its invoice
-        assertFalse(orderRows.existsById(onlyDoomed.id()));
-        assertTrue(invoiceRows.findByOrder_Id(onlyDoomed.id()).isEmpty());
-
-        // The mixed order keeps its other line and its invoice
-        tx.executeWithoutResult(status -> {
-            var order = orderRows.findById(mixed.id()).orElseThrow();
-            assertEquals(1, order.getItems().size());
-            assertEquals(kept.getId(), order.getItems().get(0).getProduct().getId());
-        });
-        assertTrue(invoiceRows.findByOrder_Id(mixed.id()).isPresent());
-        assertTrue(products.existsById(kept.getId()));
-    }
-
-    @Test
-    void deleteProduct_withoutDependents_stillWorks() {
-        productService.deleteProduct(doomed.getId(), admin);
-
-        assertFalse(products.existsById(doomed.getId()));
         assertTrue(products.existsById(kept.getId()));
     }
 
