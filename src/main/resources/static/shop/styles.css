@@ -446,7 +446,7 @@ button.is-done, button.is-done:hover:not(:disabled) { background: var(--ok); box
 .panel-head h2 { font-size: var(--fs-md); margin: 0; display: flex; align-items: center; gap: var(--s2); }
 .panel-head p { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--muted); }
 .panel-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); font-size: 1.05rem; flex: none; }
-.endpoint { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .7rem; color: var(--muted); background: var(--line-soft); padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.endpoint { display: none;}
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 .form-grid .full { grid-column: 1 / -1; }
