@@ -30,6 +30,13 @@ public class VendorProfileController {
         return ResponseEntity.status(HttpStatus.CREATED).body(shop);
     }
 
+    // The signed-in vendor's own shop, so the storefront can list only that vendor's products.
+    @GetMapping("/api/vendors/me")
+    @PreAuthorize("hasRole('VENDOR')")
+    public ResponseEntity<VendorProfileResponse> myShop(Principal principal) {
+        return ResponseEntity.ok(vendors.getMyShop(principal.getName()));
+    }
+
     @PatchMapping("/api/admin/vendors/{vendorId}/status")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<VendorProfileResponse> updateStatus(

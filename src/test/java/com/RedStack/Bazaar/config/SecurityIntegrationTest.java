@@ -152,6 +152,33 @@ class SecurityIntegrationTest {
         }
     }
 
+    @Test
+    void vendorCanReadOnlyTheirOwnShop() throws Exception {
+        String email = newEmail();
+        assertEquals(201, register(email, Roles.VENDOR).statusCode());
+        UUID ownerId = users.findByEmailIgnoreCase(email).orElseThrow().getId();
+        var shop = vendors.findByOwner_Id(ownerId).orElseThrow();
+
+        assertEquals(401, request("GET", "/api/vendors/me", null, null).statusCode());
+        for (Roles role : List.of(Roles.CUSTOMER, Roles.STAFF)) {
+            AppUser caller = saveUser(role, true);
+            assertEquals(403, request("GET", "/api/vendors/me", null, basic(caller.getEmail(), PASSWORD)).statusCode(),
+                    role.name());
+        }
+        assertEquals(403, request("GET", "/api/vendors/me", null, basic(ADMIN_EMAIL, PASSWORD)).statusCode());
+
+        var response = request("GET", "/api/vendors/me", null, basic(email, PASSWORD));
+        assertEquals(200, response.statusCode());
+        var json = JsonPath.parse(response.body());
+        assertEquals(shop.getId().toString(), json.read("$.id", String.class));
+        assertEquals("Test Shop", json.read("$.shopName", String.class));
+        assertEquals("PENDING", json.read("$.status", String.class));
+        assertEquals(ownerId.toString(), json.read("$.ownerId", String.class));
+
+        AppUser shopless = saveUser(Roles.VENDOR, true);
+        assertEquals(404, request("GET", "/api/vendors/me", null, basic(shopless.getEmail(), PASSWORD)).statusCode());
+    }
+
     private void assertNonAdminsForbidden(String path, String body) throws Exception {
         for (Roles role : List.of(Roles.CUSTOMER, Roles.VENDOR, Roles.STAFF)) {
             AppUser caller = saveUser(role, true);

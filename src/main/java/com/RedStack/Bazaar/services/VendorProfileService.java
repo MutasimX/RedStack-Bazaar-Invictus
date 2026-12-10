@@ -49,6 +49,15 @@ public class VendorProfileService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public VendorProfileResponse getMyShop(String email) {
+        AppUser owner = users.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Account not found"));
+        return vendors.findByOwner_Id(owner.getId())
+                .map(this::toResponse)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This vendor has no shop yet"));
+    }
+
     @Transactional
     public VendorProfileResponse updateStatus(UUID vendorId, VendorStatus status) {
         if (status != VendorStatus.APPROVED && status != VendorStatus.BLOCKED) {
