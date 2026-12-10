@@ -44,4 +44,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
             order by sum(i.quantity * i.unitPrice) desc, p.category
             """)
     List<CategoryRevenueResponse> findRevenueByCategory(@Param("cancelled") OrderStatus cancelled);
+
+    // True if the product appears in any order (used to block deleting a sold product)
+    boolean existsByProduct_Id(UUID productId);
 }
