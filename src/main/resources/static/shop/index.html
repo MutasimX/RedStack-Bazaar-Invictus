@@ -5,65 +5,142 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy"
           content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+    <meta name="theme-color" content="#18181b">
     <title>RedStack Bazaar · Shop</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="styles.css">
     <script src="app.js" defer></script>
 </head>
 <body>
 <header class="topbar">
-    <h1 class="brand">RedStack Bazaar</h1>
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark">R</span>
+            <span class="brand-name">RedStack <b>Bazaar</b></span>
+        </a>
 
-    <nav class="tabs" aria-label="Sections">
-        <button type="button" class="tab active" data-view="shop">Shop</button>
-        <button type="button" class="tab" data-view="cart">Cart (<span id="cart-count">0</span>)</button>
-        <button type="button" class="tab" data-view="orders" id="orders-tab" hidden>My orders</button>
-    </nav>
+        <nav class="tabs" aria-label="Sections">
+            <button type="button" class="tab active" data-view="shop">Shop</button>
+            <button type="button" class="tab" data-view="orders" id="orders-tab" hidden>My orders</button>
+            <button type="button" class="tab" data-view="sell" data-roles="VENDOR ADMIN" hidden>All Products</button>
+            <button type="button" class="tab" data-view="inventory" data-roles="STAFF ADMIN" hidden>Inventory</button>
+            <button type="button" class="tab" data-view="admin" data-roles="ADMIN" hidden>Admin</button>
+            <button type="button" class="tab" data-view="scanner">Scanner</button>
+            <button type="button" class="tab tab-cart" data-view="cart">
+                <span class="bag">🛍️</span> Cart <span id="cart-count" class="count-pill">0</span>
+            </button>
+        </nav>
 
-    <div class="account">
-        <form id="signin-form" class="signin">
-            <input id="signin-email" type="email" placeholder="Email" autocomplete="username" required>
-            <input id="signin-password" type="password" placeholder="Password" autocomplete="current-password" required>
-            <button type="submit">Sign in</button>
-        </form>
-        <div id="signed-in" class="signed-in" hidden>
-            <span id="user-label"></span>
-            <button type="button" id="signout-btn" class="secondary">Sign out</button>
+        <div class="account">
+            <div class="signin-wrap" id="signin-wrap">
+                <button type="button" id="signin-toggle" class="btn-dark">Sign in</button>
+                <div class="signin-pop" id="signin-pop">
+                    <div class="seg" id="auth-mode">
+                        <button type="button" class="seg-btn active" data-mode="signin">Sign in</button>
+                        <button type="button" class="seg-btn" data-mode="register">Create account</button>
+                    </div>
+                    <form id="signin-form" class="pop-form">
+                        <p class="pop-title">Welcome back</p>
+                        <p class="pop-sub">Sign in to order, sell or manage the store.</p>
+                        <input id="signin-email" type="email" placeholder="Email" autocomplete="username" required>
+                        <input id="signin-password" type="password" placeholder="Password" autocomplete="current-password" required>
+                        <button type="submit">Sign in</button>
+                    </form>
+                    <form id="register-form" class="pop-form" hidden>
+                        <p class="pop-title">Create your account</p>
+                        <p class="pop-sub">Shop as a customer, or open a shop as a vendor.</p>
+                        <input id="reg-name" type="text" placeholder="Full name" autocomplete="name" required maxlength="255">
+                        <input id="reg-email" type="email" placeholder="Email" autocomplete="email" required maxlength="255">
+                        <input id="reg-password" type="password" placeholder="Password" autocomplete="new-password" required>
+                        <div class="seg seg-small" id="reg-role">
+                            <button type="button" class="seg-btn active" data-role="CUSTOMER">🛍️ Customer</button>
+                            <button type="button" class="seg-btn" data-role="VENDOR">🏪 Vendor</button>
+                        </div>
+                        <input id="reg-shop" type="text" placeholder="Shop name" maxlength="100" hidden>
+                        <button type="submit">Create account</button>
+                    </form>
+                </div>
+            </div>
+            <div id="signed-in" class="signed-in" hidden>
+                <button type="button" class="profile-btn" id="profile-btn" title="My account">
+                    <span class="avatar" id="user-avatar"></span>
+                    <span id="user-label" class="user-label"></span>
+                </button>
+                <button type="button" id="signout-btn" class="ghost small">Sign out</button>
+            </div>
         </div>
     </div>
 </header>
 
-<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+<div class="notice-region">
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+</div>
 
 <main>
     <section id="view-shop" class="view">
-        <form id="filters" class="filters">
-            <input id="f-q" type="search" placeholder="Search products" aria-label="Search">
-            <select id="f-category" aria-label="Category">
-                <option value="">All categories</option>
-                <option value="CLOTHES">Clothes</option>
-                <option value="ELECTRONICS">Electronics</option>
-                <option value="FURNITURE">Furniture</option>
-                <option value="TOYS">Toys</option>
-            </select>
-            <input id="f-min" type="number" min="0" step="0.001" placeholder="Min OMR" aria-label="Minimum price">
-            <input id="f-max" type="number" min="0" step="0.001" placeholder="Max OMR" aria-label="Maximum price">
-            <select id="f-sort" aria-label="Sort">
-                <option value="name,asc">Name A–Z</option>
-                <option value="price,asc">Price: low to high</option>
-                <option value="price,desc">Price: high to low</option>
-                <option value="stock,desc">Most in stock</option>
-            </select>
-            <button type="submit">Search</button>
-            <button type="button" id="f-reset" class="secondary">Reset</button>
+        <form id="filters" class="shop-form">
+            <div class="hero">
+                <div class="hero-glow"></div>
+                <div class="hero-content">
+                    <span class="eyebrow">Muscat's online marketplace</span>
+                    <h1>Everything the bazaar has,<br><span class="hero-accent">in one place.</span></h1>
+                    <p class="hero-sub">Clothes, electronics, furniture and toys from trusted local vendors.</p>
+                    <div class="hero-search">
+                        <span class="search-icon">⌕</span>
+                        <input id="f-q" type="search" placeholder="Search products…">
+                        <button type="submit">Search</button>
+                    </div>
+                    <ul class="hero-facts">
+                        <li><b>4</b> categories</li>
+                        <li><b>OMR</b> pricing</li>
+                        <li><b>Instant</b> invoices</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="chips" id="category-chips">
+                    <button type="button" class="chip active" data-category="">All</button>
+                    <button type="button" class="chip" data-category="CLOTHES">👕 Clothes</button>
+                    <button type="button" class="chip" data-category="ELECTRONICS">🎧 Electronics</button>
+                    <button type="button" class="chip" data-category="FURNITURE">🪑 Furniture</button>
+                    <button type="button" class="chip" data-category="TOYS">🧸 Toys</button>
+                </div>
+                <select id="f-category" hidden>
+                    <option value="">All categories</option>
+                    <option value="CLOTHES">Clothes</option>
+                    <option value="ELECTRONICS">Electronics</option>
+                    <option value="FURNITURE">Furniture</option>
+                    <option value="TOYS">Toys</option>
+                </select>
+
+                <div class="toolbar-right">
+                    <div class="price-range">
+                        <input id="f-min" type="number" min="0" step="0.001" placeholder="Min OMR" inputmode="decimal">
+                        <span class="dash">–</span>
+                        <input id="f-max" type="number" min="0" step="0.001" placeholder="Max OMR" inputmode="decimal">
+                    </div>
+                    <select id="f-sort">
+                        <option value="name,asc">Sort: Name A–Z</option>
+                        <option value="price,asc">Sort: Price low → high</option>
+                        <option value="price,desc">Sort: Price high → low</option>
+                        <option value="stock,desc">Sort: Most in stock</option>
+                    </select>
+                    <button type="button" id="f-reset" class="ghost">Reset</button>
+                </div>
+            </div>
         </form>
 
-        <p id="result-info" class="muted"></p>
+        <div class="results-head">
+            <h2 id="results-title">All products</h2>
+            <p id="result-info" class="result-info"></p>
+        </div>
         <div id="products" class="grid"></div>
 
         <div class="pager">
-            <button type="button" id="prev-page" class="secondary">Previous</button>
-            <span id="page-info" class="muted"></span>
-            <button type="button" id="next-page" class="secondary">Next</button>
+            <button type="button" id="prev-page" class="ghost">← Previous</button>
+            <span id="page-info" class="page-info"></span>
+            <button type="button" id="next-page" class="ghost">Next →</button>
         </div>
     </section>
 
@@ -72,9 +149,23 @@
     <section id="view-cart" class="view" hidden></section>
 
     <section id="view-orders" class="view" hidden>
-        <div id="invoice-panel" class="panel" hidden></div>
+        <div id="invoice-panel" class="invoice-panel" hidden></div>
+        <div id="order-detail" class="invoice-panel" hidden></div>
         <div id="orders-list"></div>
     </section>
+
+    <section id="view-account" class="view" hidden></section>
+    <section id="view-sell" class="view" hidden></section>
+    <section id="view-inventory" class="view" hidden></section>
+    <section id="view-admin" class="view" hidden></section>
+    <section id="view-scanner" class="view" hidden></section>
 </main>
+
+<footer class="footer">
+    <div class="footer-inner">
+        <span class="brand-name">RedStack <b>Bazaar</b></span>
+        <span>Prices in Omani rial (OMR). Category fees and 5% VAT are added on the invoice.</span>
+    </div>
+</footer>
 </body>
 </html>

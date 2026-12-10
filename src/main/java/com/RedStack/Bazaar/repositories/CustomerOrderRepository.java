@@ -30,4 +30,8 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from CustomerOrder o where o.id = :orderId")
     Optional<CustomerOrder> findForStatusUpdate(@Param("orderId") UUID orderId);
+
+    // Orders that have at least one line for this product (used when the product is deleted)
+    @Query("select distinct o from CustomerOrder o join o.items i where i.product.id = :productId")
+    List<CustomerOrder> findContainingProduct(@Param("productId") UUID productId);
 }
