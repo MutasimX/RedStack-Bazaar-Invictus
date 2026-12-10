@@ -127,24 +127,114 @@ The concurrent scenario is repeated five times.
 
 ## Demo Data Seeding
 
-DemoDataSeeder supports demonstration data for:
+On startup, `DemoDataSeeder` fills an empty database with demo data so every feature can be shown (F3).
+It only runs when `DEMO_ENABLED=true`. By default it is off, and the app starts without any demo settings.
 
-- User accounts.
-- Vendor profiles.
-- Products.
-- Orders and invoices.
-- Inventory delivery scans.
+### What gets created
 
-Demo inventory scans are created through ScanService
-when the scan history is empty.
+| Data | Amount | Details |
+|---|---|---|
+| Admin | 1 | Created by `AdminSeeder` from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (always, not only in demo mode) |
+| Staff | 1 | `staff@redstack.om` |
+| Customers | 2 | `customer1@redstack.om`, `customer2@redstack.om` |
+| Vendors | 3 | `vendor1@redstack.om` (Muscat Fashion), `vendor2@redstack.om` (Oman Tech), `vendor3@redstack.om` (Home and Play) |
+| Shops | 3 | All APPROVED |
+| Products | 20 | 5 per category (CLOTHES, ELECTRONICS, FURNITURE, TOYS). 4 of them have fewer than 5 units for the low-stock report |
+| Orders | 2 | Placed through `OrderService` (5 order lines in total), so stock is reduced |
+| Invoices | 2 | One per order, saved in Oracle and written to `invoices/` |
+| Scans | 3 | Received through `ScanService` by the staff account, so stock goes up |
 
-Enable demo seeding only in an isolated database using:
+All demo accounts sign in with the password in `DEMO_PASSWORD`. Passwords are stored with BCrypt.
 
+### Configuration
+
+Put these values in a `.env` file in the project root (next to `docker-compose.yaml`).
+`.env` is ignored by git: never commit it, and never paste real values into issues, PRs or AI tools.
+
+```properties
+# Oracle container (docker-compose.yaml)
+ORACLE_PASSWORD=<choose-a-password>
+APP_USER=<db-user>
+APP_USER_PASSWORD=<db-password>
+
+# Database connection (must match APP_USER / APP_USER_PASSWORD)
+DB_URL=jdbc:oracle:thin:@localhost:1521/FREEPDB1
+DB_USERNAME=<db-user>
+DB_PASSWORD=<db-password>
+DB_DRIVER=oracle.jdbc.OracleDriver
+JPA_DDL_AUTO=update
+JPA_SHOW_SQL=false
+
+# Swagger
+SPRINGDOC_API_DOCS_PATH=/v3/api-docs
+SPRINGDOC_SWAGGER_UI_PATH=/docs
+
+# First admin (always required)
+ADMIN_EMAIL=<admin-email>
+ADMIN_PASSWORD=<admin-password>
+
+# Demo data
 DEMO_ENABLED=true
+DEMO_PASSWORD=<demo-password>
+```
 
-Provide DEMO_PASSWORD through local environment configuration.
+The exchange-rate settings (`EXCHANGE_RATE_BASE_URL`, `EXCHANGE_RATE_CONNECT_TIMEOUT_MS`,
+`EXCHANGE_RATE_REQUEST_TIMEOUT_MS`) have defaults and can be left out.
 
-Final startup and repeat-seeding behavior must be verified.
+### Run it on Windows (PowerShell)
+
+Use an **isolated** database that only you use, never a shared one. Demo data is only created when the tables are empty.
+
+```powershell
+docker compose up -d
+docker compose logs -f db
+```
+
+Wait for `DATABASE IS READY TO USE!`, press `Ctrl+C`, then start the app:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+The log shows `Demo products created`, `Demo orders and invoices created` and `Demo scans created`.
+Swagger is at http://localhost:8080/docs and the web UI at http://localhost:8080/shop.
+
+To start again from an empty demo database (this deletes **all** data in your local Oracle volume, so only do it on your own isolated database):
+
+```powershell
+docker compose down -v
+docker compose up -d
+```
+
+### Check the seeded counts
+
+Open SQL*Plus in the container (it asks for the `APP_USER_PASSWORD`):
+
+```powershell
+docker exec -it invictus-oracle sqlplus <db-user>@FREEPDB1
+```
+
+```sql
+SELECT 'users', COUNT(*) FROM app_users
+UNION ALL SELECT 'shops', COUNT(*) FROM vendor_profiles
+UNION ALL SELECT 'products', COUNT(*) FROM product
+UNION ALL SELECT 'orders', COUNT(*) FROM customer_orders
+UNION ALL SELECT 'order lines', COUNT(*) FROM order_items
+UNION ALL SELECT 'invoices', COUNT(*) FROM invoices
+UNION ALL SELECT 'scans', COUNT(*) FROM scan_record;
+```
+
+Expected after the first start: users 7, shops 3, products 20, orders 2, order lines 5, invoices 2, scans 3.
+
+### Restarting
+
+Restarting against the same database does not create duplicates:
+
+- users are skipped if their email already exists;
+- shops are skipped if the vendor already has one;
+- products, orders and scans are only created when their table is empty.
+
+Because scans are not repeated, their stock is not added a second time. The counts stay the same after a restart.
 
 # Contribution Guidelines — Team Invictus
 
