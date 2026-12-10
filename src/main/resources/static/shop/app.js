@@ -1453,7 +1453,10 @@
 
         // vendor status
         let shops = [];
-        try { shops = shopsFrom(await loadCatalog()); } catch (ignored) { /* list is optional */ }
+        try {
+            const all = await api('/admin/vendors');
+            shops = all.map((s) => [s.id, s.shopName]);
+        } catch (ignored) { /* list is optional */ }
         const vendorId = el('input', { type: 'text', class: 'mono', placeholder: 'Shop ID', list: 'admin-shop-ids', required: true });
         const vendorList = el('datalist', { id: 'admin-shop-ids' }, shops.map(([id, n]) => el('option', { value: id }, n)));
         const vStatus = selectEl([['APPROVED', '✅ Approve'], ['BLOCKED', '⛔ Block']]);
@@ -1468,7 +1471,7 @@
                 vendorOut.replaceChildren(resultBox('ok', kv([['Shop', v.shopName], ['Status', label(v.status)], ['Owner ID', v.ownerId]])));
             },
         }, el('div', { class: 'form-grid' }, field('Shop ID', el('div', {}, vendorId, vendorList), 'full'), field('Decision', vStatus, 'full')),
-        el('p', { class: 'fine' }, 'Shops with listings are suggested. New pending shops: ask the vendor for the shop ID shown when they created it.'),
+        el('p', { class: 'fine' }, 'All shops are listed, including new ones waiting for approval.'),
         el('div', { class: 'form-actions' }, el('button', { type: 'submit', class: 'btn-dark' }, 'Save decision')), vendorOut);
 
         view.replaceChildren(view.firstChild,
